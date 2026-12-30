@@ -130,6 +130,7 @@
 !/tests/test_native_codex_voice_route.py
 !/tests/test_bubble.py
 !/tests/test_clean_release.py
+!/tests/test_comet_home.py
 !/tools/
 /tools/*
 !/tools/check_source.py

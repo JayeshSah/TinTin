@@ -22,7 +22,7 @@ import private
 from agent import keys
 from agent.hands import Hands, foreground
 from agent.lending import Lending, Lent
-from agent.risk import IDES, TERMINALS, UAC, Element, Facts, Level, classify, vault
+from agent.risk import IDES, TERMINALS, UAC, Element, Facts, Level, classify, classify_url, vault
 from agent.uia import ROLES
 from private import norm
 from live_context import normalize_quotes, pet_address, quoted
@@ -75,6 +75,14 @@ _BROWSER_NAMES = {"comet": "comet", "comment": "comet", "chrome": "google chrome
 _BROWSER = r"(?:the )?(" + "|".join(sorted(_BROWSER_NAMES, key=len, reverse=True)) + r")(?: browser)?"
 _NAMED_OPEN = re.compile(r"(?:open|start) " + _BROWSER + r"(?:(?:,? and| to) (.+))?")
 _NAMED_USE = re.compile(r"use " + _BROWSER + r"(?: instead of " + _BROWSER + r")?(?: to .+)?")
+# Explicit owner request for the fixed, public YouTube homepage in the named
+# desktop browser. Never translate this into a generic shell or isolated-web call.
+_COMET = r"(?:the )?(?:comet|comment)(?: browser)?"
+_YOUTUBE = r"(?:youtube|you tube)(?: (?:home(?:page)?|website))?"
+_COMET_HOME = re.compile(r"(?:(?:open|start) " + _COMET + r"(?:,? and| to) (?:open|visit|go to) " + _YOUTUBE
+                         + r"|(?:open|visit|go to) " + _YOUTUBE + r" (?:on|in|using|with) " + _COMET + r")")
+_YOUTUBE_HOME = "https://www.youtube.com/"
+
 
 
 _apps: dict[str, tuple[str, str]] = {}  # spoken name: (name, id)
@@ -182,7 +190,11 @@ def match(said: str) -> dict | None:
     # quoted browser identity cannot match; quotes in an unexecuted suffix may.
     raw_browser = " ".join(pet_address(normalize_quotes(said)).lower().split()).rstrip(".!?")
     browser_text = _POLITE_END.sub("", _POLITE_START.sub("", raw_browser))
-    step = named_browser(browser_text)
+    # Allow the owner’s observed leading discourse marker only for this exact
+    # full-sentence route; quoted, negated or additional actions cannot match.
+    home_text = _POLITE_END.sub("", _POLITE_START.sub("", re.sub(r"^(?:so|okay|ok), +", "", raw_browser)))
+    step = ({"do": "comet_home"} if not quoted(said) and _COMET_HOME.fullmatch(home_text)
+            else named_browser(browser_text))
     if step is None:
         step = _find(text) if not quoted(said) else None
     if not step or "scroll" not in step:
@@ -281,9 +293,63 @@ def _lending() -> Lending:
     return Lending()
 
 
+def _comet_executable() -> Path:
+    """Only a matching machine-registered, installed Comet executable, no args.
+
+    Do not execute arbitrary registry commands or user-writable App Paths.
+    A per-user or custom installation needs a separate verified mechanism.
+    """
+    import winreg
+
+    def values(key: str) -> set[str]:
+        got = set()
+        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_READ | view) as h:
+                    value, kind = winreg.QueryValueEx(h, "")
+                    if kind != winreg.REG_SZ or not isinstance(value, str):
+                        raise Refused("Comet's registered executable is not a plain installed path.")
+                    got.add(value)
+            except OSError:
+                continue
+        return got
+
+    apps = values(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\comet.exe")
+    clients = values(r"SOFTWARE\Clients\StartMenuInternet\Comet\shell\open\command")
+    if len(apps) != 1:
+        raise Refused("I couldn't verify the installed Comet executable. I won't open a different browser.")
+    raw = next(iter(apps))
+    if clients != {'"' + raw + '"'}:
+        raise Refused("Comet's browser registration doesn't match its installed executable.")
+    path = Path(raw)
+    expected = {Path(p) / "Perplexity" / "Comet" / "Application" / "comet.exe"
+                for name in ("ProgramFiles", "ProgramFiles(x86)") if (p := os.environ.get(name))}
+    try:
+        if path not in expected or not path.is_file() or path.resolve(strict=True) != path:
+            raise Refused("I couldn't verify a standard installed Comet executable.")
+    except OSError:
+        raise Refused("I couldn't verify the installed Comet executable.") from None
+    return path
+
+
+def _open_comet_home(hands) -> str:
+    path = _comet_executable()
+    app = {"action": "open_app", "name": "Comet", "app_id": "Comet"}
+    verdict, site = classify(app, hands.no_window()), classify_url(_YOUTUBE_HOME)
+    if verdict.level != Level.SAFE or site.level != Level.SAFE:
+        raise Refused("Opening Comet or YouTube would need a question first.")
+    pc.permit(json.dumps(["open", "Comet"]), verdict.level, verdict.reasons, False)
+    pc.permit(json.dumps(["address", "Comet", _YOUTUBE_HOME]), site.level, site.reasons, False)
+    try:
+        subprocess.Popen([str(path), _YOUTUBE_HOME], shell=False)
+    except OSError:
+        raise Refused("I couldn't start Comet with YouTube.") from None
+    return "I asked Comet to open YouTube. I haven't verified that the page loaded."
+
+
 def run(step: dict, hands) -> str:
     """Does the step and says so in a very short sentence, or raises with a short reason. What uses the window in front waits until no task is typing."""
-    if step["do"] not in ("keys", "app", "folder", "desktop", "window"):
+    if step["do"] not in ("keys", "app", "folder", "desktop", "window", "comet_home"):
         return _run(step, hands)
     try:
         with _lending().turn(5):
@@ -304,6 +370,10 @@ def _run(step: dict, hands) -> str:
         if "scroll" in step:
             _last = time.monotonic(), dict(step)
         return "Done."
+    if do == "comet_home":
+        if step != {"do": "comet_home"}:
+            raise Refused("That browser action is not the fixed YouTube homepage request.")
+        return _open_comet_home(hands)
     if do == "app":
         action = {"action": "open_app", "name": step["name"], "app_id": step["app_id"]}
         verdict = classify(action, hands.no_window())

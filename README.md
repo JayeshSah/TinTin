@@ -30,6 +30,8 @@ TinTin is a small desktop assistant with an animated kitten, focus timers, a loc
 
 NVIDIA, Gemini, OpenRouter, OpenAI and Anthropic API connections are optional through OpenCode, as are Ollama and compatible servers. Mistral or DeepSeek models may appear if a connected provider actually lists them; there is no invented native DeepSeek/Mistral harness. Native Codex uses its own default model, separate from OpenCode selection. No API credentials are needed in Companion mode. A provider's subscription login is not interchangeable with an API key.
 
+**Named-browser example (TinTin-managed local commands):** An explicit owner request such as “Open YouTube in Comet” uses one guarded launch of the verified standard machine-installed Comet executable with the fixed YouTube homepage. It does not substitute the isolated browser or run a generic shell command. If the registration is missing or inconsistent, it refuses rather than choosing another browser. TinTin reports that it asked Comet to open the page; actual physical browser/page loading was not verified. Other browser destinations and native-provider direct voice routes do not inherit this special-case guarantee.
+
 ## Quick start (source release)
 
 Requirements: Windows x64, Python 3.13 (the verified local environment used 3.13.5), WebView2 runtime, Git for Windows if using OpenCode, and optional Node.js/npm plus installed provider CLIs. No proprietary or model binaries are bundled. These are source installation steps, not an unattended installer; a brand-new downloaded environment has not been independently physical-tested.
