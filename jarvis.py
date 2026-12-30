@@ -34,6 +34,8 @@ STATUS = {"idle": 'Waiting for a call', "call": "In a call", "thinking": "Thinki
 
 # Preview-only candidate: no idle microphone lifecycle has been validated.
 IDLE_WAKE_LIFECYCLE_VERIFIED = False
+# Owner decision, 30 Dec 2026: a Claude call is ended, not muted, until a live test of /voice mute passed. Codex has its own way.
+CLAUDE_MUTE_FIRST = False
 
 CALM_S = 60  # so long nothing was said, before the Claude call gets its place back
 BUSY = {STATUS[k] for k in ("thinking", "working", "ask")}
@@ -91,11 +93,7 @@ class Program:
         self.hub.status = STATUS.get(kind, self.hub.status)
         talk = self.mode
         extra["companion_only"] = getattr(self, "companion_only", False)
-        extra["native_voice"] = bool(getattr(talk, "native_voice_route", False))
-        if extra["native_voice"]:
-            self.hub.status = text or "Native Codex terminal controls voice."
-            extra.update(call_active=talk.running(), mic_on=False, mute_supported=False)
-        elif extra["companion_only"]:
+        if extra["companion_only"]:
             extra.update(call_active=False, mic_on=False, mute_supported=False)
         elif os.environ.get("TINTIN_MARK3_AUDIO_TEST") == "1" and isinstance(talk, Conversation):
             active = getattr(self, "call_session_open", False) and not talk.quit.is_set()
@@ -120,8 +118,6 @@ class Program:
         return self.loaded["voice"]
 
     def play(self, name: str) -> None:
-        if getattr(getattr(self, "mode", None), "native_voice_route", False) or settings.load()["harness"] == "codex_voice":
-            raise RuntimeError("Native Codex uses its own voice; local preview is disabled.")
         if os.environ.get("TINTIN_MARK3_AUDIO_TEST") != "1":
             raise RuntimeError("Live audio is disabled for this preview")
         from voice import Voice
@@ -133,8 +129,8 @@ class Program:
         if only and self.hub.testing:
             raise private.Unclear("A model is being tested and needs other programs. Say it again when that is over.")
         talk = self.mode
-        if only and getattr(talk, "native_voice_route", False) and talk.running():
-            raise H.Refused("Close the native Codex terminal before entering private mode.")
+        if only and getattr(talk, "native_voice_route", False):
+            raise private.Unclear("Choose a local call before enabling private mode.")
         if not isinstance(talk, Conversation):
             return private.save(only)
         try:
@@ -180,7 +176,12 @@ class Program:
         talk = self.mode
         if not talk:
             return
-        if (isinstance(talk, Conversation) and event in ("start", "tap", "unmute")
+        if event == "tap":  # a click on a message: only Start call and Unmute may open a microphone
+            # The Codex "window" hands the conversation over to the Codex app, so a message never opens it.
+            if settings.load()["harness"] == "codex" or not self.hub.show_window():
+                self.dash.open()
+            return
+        if (isinstance(talk, Conversation) and event in ("start", "unmute")
                 and os.environ.get("TINTIN_MARK3_AUDIO_TEST") == "1"):
             was_open = getattr(self, "call_session_open", False)
             self.call_session_open = True  # wake's first UI update must see an active call
@@ -202,10 +203,7 @@ class Program:
                     event = self.clicks.pop(0)
                     L.log("click " + event)
                     if event == "quit":
-                        if getattr(self.mode, "native_voice_route", False) and self.mode.running():
-                            self.mode.click("quit")
-                        else:
-                            self.over.set()
+                        self.over.set()
                     elif event in ("only_this", "everywhere"):
                         threading.Thread(target=self.private_click, args=(event,), daemon=True).start()  # the list of programs takes a second
                     elif event == "dashboard":
@@ -220,7 +218,7 @@ class Program:
                                 self.mode.click("mute")
                                 self.mode.click("stop")
                             elif self.call and self.mode is self.call:
-                                self.call.quit()
+                                CLAUDE_MUTE_FIRST and self.call.mute() or self.call.quit()
                     elif event == "show" and self.mode is not self.call:
                         self.hub.show_window()
                     elif event in ("mute", "unmute") and self.gave_way:
@@ -237,14 +235,14 @@ class Program:
                     last = time.monotonic()
                     self.hub.study_tick()
                     self.hub.tidy()
-                    if not getattr(self, "companion_only", False) and not getattr(self.mode, "native_voice_route", False) and os.environ.get("TINTIN_MARK3_AUDIO_TEST") == "1":
+                    if not getattr(self, "companion_only", False) and os.environ.get("TINTIN_MARK3_AUDIO_TEST") == "1":
                         self.web.keep()
                     # Harness selection is explicit; never switch between harnesses automatically.
-                    if self.call and not getattr(self, "companion_only", False):
-                        if getattr(self.mode, "native_voice_route", False):
-                            self.call.aside()  # close only the prior owned Claude call; no local mic manipulation
-                        else:
-                            self.call.look() if self.mode is self.call else self.give_way(self.call.aside())
+                    if getattr(self.mode, "native_voice_route", False):
+                        if self.call and self.call.aside():
+                            self.mode.click("stop")  # ends it: a hang up would only mute
+                    elif self.call and not getattr(self, "companion_only", False):
+                        self.call.look() if self.mode is self.call else self.give_way(self.call.aside())
             except Exception as e:  # one failed click must not end the watching
                 L.log(f"watch failed: {type(e).__name__}: {e}")
             time.sleep(0.05)
@@ -288,9 +286,12 @@ class Program:
         if (m.get("hook_event_name") != "UserPromptSubmit" or self.call is None
                 or self.mode is not self.call or str(m.get("prompt") or "").startswith("/")):
             return ""
-        from live_context import native_direct_identity
+        from live_context import identity
         text, self.carry = self.carry, ""
-        return "\n\n".join(filter(None, (native_direct_identity("native Claude Code voice; underlying model not confirmed"), text)))
+        if getattr(self, "identity_call", None) is self.call:
+            return text  # identity goes out once per call; later prompts carry only pending text
+        self.identity_call = self.call
+        return "\n\n".join(filter(None, (identity("native Claude Code voice; underlying model not confirmed"), text)))
 
     def call_failed(self, error: dict) -> None:
         if self.mode is not self.call or self.hub.changed.is_set() or not (t := self.hub.tired("brain", settings.CALL, error)):
@@ -367,6 +368,9 @@ class Program:
         talk.voice.hush()
         talk.ears.forget()
         talk.ears.answer(None)
+        call = getattr(self, "call", None)
+        if call and (call.helper or call.opening):
+            CLAUDE_MUTE_FIRST and call.mute() or call.quit()  # the Claude window holds its own microphone; end it with the old call
         crew.lost()
         self.show("muted", "Local model service reconnecting. Click Start for a fresh call.")
         return True

@@ -184,5 +184,21 @@ snap(P.sleep);coat('Ginger Cream');measure();render();plan();wake();
     adapter=adapter.replace("rollHolding:!!(bellyRoll&&bellyRoll.holding),", "rollHolding:!!(bellyRoll&&bellyRoll.holding),butterflyMode:bf?bf.mode:null,idleButterfly,")
     adapter=adapter.replace("case 'idle-cancel': stopIdleButterfly();", "case 'idle-butterfly': if(manualAwake&&call.phase!=='live'&&!call.mic&&trip.mode==='home'){idleButterfly=true;bfNext=clock;forced={name:'butterfly',t:clock,until:clock+12000};}break;case 'butterfly-cancel': stopIdleButterfly();break;case 'idle-cancel': stopIdleButterfly();")
     adapter=adapter.replace("if(trip.mode==='drag')parkAway();", "if(trip.mode==='drag'){parkAway();if(c.automatic)plan();}")
+    # The native dock is a cat-only viewport, not the browser panel. Allow
+    # the same bounded cat-relative chase range as a parked cat, above/left too.
+    source=source.replace(slice_between(source,"function huntRange(){","function moved(x, y)"),"function huntRange(){return ptr.on && Math.hypot(ptr.x-66,ptr.y-80)<230;}\n")
+    # Initial home starts awake; by design it never opens any audio device.
+    adapter=adapter.replace("case 'world': a.desktop({floors:c.floors,perches:[]}); break;", "case 'world': a.desktop({floors:c.floors,perches:[]});manualAwake=true;userAwakeUntil=now()+300000;visualWakeUntil=Infinity;dir.nap=false;plan();break;")
+    # Only actual pointer motion on the kitten wakes/resets the five-minute
+    # inactivity deadline. A distant or stationary cursor does not wake it.
+    source=source.replace("if(range()){userAt=clock;if(manualAwake&&d>1&&onCat(6))userAwakeUntil=now()+300000;}", "if(range()){userAt=clock;if(d>1&&onCat(6)&&call.phase!=='live'&&!call.mic){const wasAwake=manualAwake;manualAwake=true;userAwakeUntil=now()+300000;visualWakeUntil=Infinity;if(!wasAwake){dir.nap=false;plan();}}}")
+    source=source.replace("hunt.until=clock+1400;userAt=clock;ptr.stroke=-1e9;", "hunt.until=clock+1400;userAt=clock;ptr.stroke=-1e9;if(call.phase!=='live'&&!call.mic){manualAwake=true;userAwakeUntil=now()+300000;visualWakeUntil=Infinity;}")
+    # Existing in-place animation choices only; parked cats never run an
+    # autonomous stretch-to-walk ritual or home relocation.
+    adapter=adapter.replace("wakeOnce(!c.stroll,true);if(wakeCycle)wakeCycle.distance=rnd(80,140);", "wakeOnce(!(c.stroll||c.stretch),true);if(wakeCycle){wakeCycle.distance=rnd(80,140);wakeCycle.stretchOnly=!!c.stretch;}if(c.roll&&!call.mic&&call.phase!=='live')a.play('bellyroll');")
+    adapter=adapter.replace("if((x-p.x)*side>28&&Math.abs(p.y-floorY(p.x))<3){", "if(!wakeCycle.stretchOnly&&(x-p.x)*side>28&&Math.abs(p.y-floorY(p.x))<3){")
+    # Genuine owner movement during an autonomous check-in must not be reset
+    # by its cancellation packet arriving just after the pointer packet.
+    adapter=adapter.replace("case 'idle-cancel': stopIdleButterfly();cancelWake();manualAwake=false;postPetUntil=visualWakeUntil=-1e9;plan();", "case 'idle-cancel': stopIdleButterfly();if(c.keepOwner&&manualAwake){cancelWake(true);plan();}else{cancelWake();manualAwake=false;postPetUntil=visualWakeUntil=-1e9;plan();}")
     adapter=adapter.replace("/* REACH_LIMIT */","21.5").replace("/* ROLL_ENABLED */","true").replace("/* ASTRA_ROLL */","")
     return "((makeShim)=>{"+adapter.replace("/* ORIGINAL */",source)+"})("+shim+")"

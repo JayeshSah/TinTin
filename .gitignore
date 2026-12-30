@@ -127,7 +127,6 @@
 !/tests/test_dashboard_loopback.py
 !/tests/test_nemotron_local.py
 !/tests/test_persona_review.py
-!/tests/test_native_codex_voice_route.py
 !/tests/test_bubble.py
 !/tests/test_clean_release.py
 !/tests/test_comet_home.py
@@ -139,3 +138,9 @@
 !/docs/images/setup-guide.png
 !/docs/images/kitten-coats.png
 !/docs/images/study-focus.png
+
+!/native_f8_worker.py
+
+!/native_audio_status.py
+
+!/tests/test_native_f8_integration.py

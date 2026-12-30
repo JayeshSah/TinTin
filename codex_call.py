@@ -28,7 +28,7 @@ MODEL = "codex-native"
 SESSION = "tintin-codex"
 STATE = Path(__file__).with_name("codex_call_session.json")
 NATIVE_GUIDANCE = Path(__file__).with_name("codex-guidance.md")
-NATIVE_GUIDANCE_SHA256 = "03a55ee558888bf6f62883ec489f2ee18873fea3a92b4fb33b71b08b53c52913"
+NATIVE_GUIDANCE_SHA256 = "40dddacdb126d8fc10d546cece46efd26b2d4c470cbf63c1ee0dc80d3822bc69"
 
 
 def scoped_guidance() -> str:

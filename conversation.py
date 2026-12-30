@@ -15,7 +15,7 @@ from typing import Callable
 
 import private
 import slots
-from ears import is_stop_call
+from ears import FILLERS, is_stop_call
 from engine import WORK, EngineError
 from guard import Question
 from tasks import ALL, Crew, Task, plain, titled
@@ -23,6 +23,8 @@ from voice import speakable
 import live_context as live
 
 YES = {"yes", "yes please", "yes go ahead", "go ahead", "ja", "ja bitte"}
+# replies to a question that are no new command: in a call, anything else said to an open question is queued
+BARE_REPLIES = YES | {"no", "no thanks", "no thank you", "nope", "nein", "cancel", "stop", "yeah", "yep", "sure", "ok", "okay", "correct"}
 W1 = ["amber", "silver", "copper", "violet", "crimson", "golden", "frozen", "quiet", "rapid", "hollow", "velvet", "northern"]
 W2 = ["falcon", "river", "lantern", "garden", "meadow", "comet", "anchor", "tiger", "canyon", "orchid", "glacier", "piano"]
 STEPS = {"read": "Reading {}", "write": "Writing {}", "edit": "Changing {}", "patch": "Changing files", "glob": "Looking for files", "grep": "Searching in files", "webfetch": "Reading a web page",
@@ -383,10 +385,7 @@ class Conversation:
                 if self.called_off():
                     return None
                 if got and private.order(got) is not None:  # no answer, but it may not get lost
-                    try:
-                        self.ears.commands.put_nowait(got)
-                    except queue.Full:
-                        getattr(self.ears, "on_overflow", lambda: None)()
+                    self.later(got)
                     return None
                 if got and self.crew and self.crew.busy() and is_stop_call(got, True):  # "stop the letter" is no answer
                     self.crew.one_stop(got, True) or self.halt()
@@ -395,6 +394,12 @@ class Conversation:
                     return self.clicked or got  # a click counts more than what the room said
             put()
         return None
+
+    def later(self, said: str) -> None:
+        try:
+            self.ears.commands.put_nowait(said)
+        except queue.Full:
+            getattr(self.ears, "on_overflow", lambda: None)()
 
     def interrupted(self) -> bool:
         return bool(self.called_off() or self.clicked or self.muted.is_set())
@@ -782,9 +787,21 @@ class CallConversation(Conversation):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.ears.on_end_call = self.end_call
+        self.ears.on_stop_task = self.stop_task
+        self._stopping = False  # the engine has not yet reported the end of a task that was stopped
         self.ears.on_overflow = lambda: self.progress("working", "Follow-up queue full; please repeat later.")
         self._continuation_session = None
         self._last_queue_count = 0
+        self._cleared = ""
+
+    def answer(self, spoken: str, shown: str, seconds: float, reason: str = "") -> str | None:
+        """What is not a bare reply may be the next instruction: it is queued. It still approves nothing."""
+        got = super().answer(spoken, shown, seconds, reason)
+        words = norm(got).split()
+        near_miss = len(words) <= 3 and set(words) & set(self.phrase.split())  # of the two words on the screen
+        if words and norm(got) not in BARE_REPLIES and not set(words) <= FILLERS and not near_miss:
+            self.later(got)
+        return got
 
     def click(self, name: str) -> None:
         if name in {"start", "tap", "unmute"}:
@@ -809,9 +826,37 @@ class CallConversation(Conversation):
         super().halt()
         self.sound("mute")
 
+    def stop_task(self) -> None:
+        """A spoken stop while a task runs: the tasks end, the call stays open and what was queued still runs."""
+        self._stopping = True
+        if self.crew:
+            self.crew.stop_all()
+        super().drop()  # not self.drop(): that one clears the queue
+        self.show("stopped")
+        signal("stopped")
+
+    def event(self, kind: str, data: dict) -> None:
+        if data.get("sessionID") == self.session:
+            if kind == "session.execution.started":
+                self._stopping = False
+            elif kind == "session.execution.interrupted" and self._stopping:
+                self._stopping = False  # it belongs to the stopped task, not to the next command
+                return
+        super().event(kind, data)
+
     def drop(self) -> None:
+        if count := self.ears.commands.qsize():
+            self._cleared = f"{count} follow-up(s) cleared by stop."
+            self.progress("error", self._cleared)
         self.ears.flush()
         super().drop()
+
+    def rest(self) -> None:
+        if self._cleared and not self.asking:  # once more: the end of the exchange would hide it at once
+            self.show("error", self._cleared)
+            self._cleared = ""
+        else:
+            super().rest()
 
     def end_call(self) -> None:
         self.quit.set()
@@ -893,6 +938,7 @@ class CallConversation(Conversation):
                 if said and not self.quit.is_set() and not self.muted.is_set() and not self.stopped.is_set():
                     self._continuation_session = self.session if previous_session == self.session else None
                     self._last_queue_count = self.ears.commands.qsize()
+                    self._cleared = ""
                     self.exchange(said)
                     previous_session = self.session
         finally:

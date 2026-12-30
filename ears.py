@@ -7,9 +7,12 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from typing import Callable, Iterable
 
 import numpy as np
+
+from voice import speakable
 
 RATE, FRAME = 16000, 1280  # 80 ms
 FRAME_S = FRAME / RATE
@@ -21,6 +24,8 @@ PEEK_S = 1.2  # while a task runs, a call is checked for "stop" this often befor
 PAUSE_S = 0.24  # an answer starts after a pause; the end of somebody else's sentence is no answer
 CALL_SILENCE_S, CALL_EARLY_S, CALL_THINK_S = 2.0, .8, 4.0
 FRAGMENT_S, FRAGMENT_CHARS, CALL_QUEUE = 20.0, 3000, 8
+BARGE_S, BARGE_PREROLL = 0.6, 12  # this much speech without a gap interrupts my own voice; frames kept from before that moment
+ECHO_SHARE = 0.6  # so much of what was heard is what I was saying: it is my own voice from the loudspeaker
 FILLERS = {"um", "uh", "erm", "er", "hmm", "mm", "mhm", "ah"}
 CALL_OPEN_END = {"and","or","but","because","so","then","the","a","an","to","of","in","on","at","for","from","with","by","if","when","which","whether","my","your","his","her","our","their","into","about","called","named","containing","titled","saying","says","without","until","between","need","want","would","could","should"}
 HOLD = re.compile(r"(?:^|\s)(?:hold on(?: a second| for a moment)?|wait a second|wait a moment|one moment|let me think)(?:[.!?, ]|$)*$", re.I)
@@ -31,6 +36,7 @@ CALL_CANCEL = {"cancel task", "cancel the task", "cancel this task", "cancel cur
 NAME = r"tin\s*tin|jarvis|jervis|harvis|jarvi|javis|jarvas|garvis|charvis"
 NAME_LIKE = r"harvest|harvey|travis|service|jervais|carvers"  # real words: only dropped after "hey" or before a comma or full stop
 WAKE_WORDS = re.compile(rf"^\W*(?:(?:hey|hi|okay|ok|a|hay)\W+)?(?:{NAME})\b\W*|^\W*(?:hey|hi|okay|ok|hay)\W+(?:{NAME_LIKE})\b\W*|^\W*(?:{NAME_LIKE})\s*[,.!?]\W*", re.I)
+CALL_STOP_TASK = CALL_CANCEL | {"stop the task", "stop this task", "stop the current task", "please stop the task"}  # only while a task runs
 STOP_WORDS = {"stop", "stop it", "stop that", "stop now", "cancel", "cancel that", "halt", "abort", "stopp", "please stop"}
 STOPPERS, NOT = {"stop", "stopp", "cancel", "halt", "abort"}, {"dont", "never", "not"}
 _MIN = r"(?: for (?P<n>\d+|an?|one|two|three|five|ten|fifteen|twenty|thirty|half an) (?P<unit>minutes?|hours?|hour))?"
@@ -111,6 +117,13 @@ def is_stop(text: str) -> bool:
     return " ".join(_words(text)) in STOP_WORDS
 
 
+def is_echo(heard: str, said: str) -> bool:
+    """Mostly words I was just saying, in the same order: the microphone hears my own voice. Nothing heard counts too."""
+    mine, got = _words(speakable(said)), _words(heard)
+    runs = SequenceMatcher(None, mine, got, autojunk=False).get_matching_blocks()
+    return sum(m.size for m in runs if m.size >= min(2, len(got))) >= ECHO_SHARE * len(got)
+
+
 def is_stop_call(text: str, busy: bool = False) -> bool:
     """After the wake word a short phrase that ends in a stop word is enough, whatever became of the name. While a task runs, a stop word
     among the first words is enough too, because other voices in the room may follow. A needless stop is harmless, a missed one is not."""
@@ -147,6 +160,8 @@ class Recording:
     generation: int = 0  # discarded on mute/forget
     call_turn: bool = False  # wake-less full instruction, never an approval answer
     capped: bool = False  # do not execute a cut-off recording
+    own: str = ""  # what my voice was saying while this was recorded
+    hushed: bool = False  # it already interrupted my voice
 
 
 class Ears:
@@ -165,9 +180,12 @@ class Ears:
         self.activity = (time.monotonic(),False,0.0)
         self.on_wake: Callable[[], None] = lambda: None
         self.on_stop: Callable[[], None] = lambda: None
+        self.on_stop_task: Callable[[], None] | None = None  # in a call: ends what runs now, what is queued stays
         self.on_lost: Callable[[str], None] = lambda error: None
         self.on_sound: Callable[[str, float], None] = lambda what, minutes: None
         self.speaking: Callable[[], bool] = lambda: False
+        # the words my voice is saying, to know an echo; empty = unknown, then nothing is heard while I speak
+        self.spoken: Callable[[], str] = lambda: getattr(getattr(self.speaking, "__self__", None), "last", "") or getattr(getattr(self.on_wake, "__self__", None), "said", "")
         self.busy: Callable[[], bool] = lambda: False
         self.one_stop: Callable[[str, bool], bool] = lambda said, whole: False  # a stop for one of several tasks, see tasks.py
         self.commands: queue.Queue[str] = queue.Queue(maxsize=CALL_QUEUE if call_mode else 0)
@@ -276,6 +294,7 @@ class Ears:
         before: deque[np.ndarray] = deque(maxlen=16)  # the whole name: the detector fires at its end
         rec: Recording | None = None
         woke, pause = -9.0, 1.0
+        unbroken = 0.0  # seconds of speech without a gap while my voice speaks
         for frame in self.frames:
             generation = self.generation
             if self.error:  # the text thread gave up
@@ -284,13 +303,16 @@ class Ears:
             if self.fresh.is_set():
                 self.fresh.clear()
                 before.clear()
-                rec, self.recording = None, False
+                rec, self.recording, unbroken = None, False, 0.0
             if rec and rec.stopped:
                 rec, self.recording = None, False
+            own = ""  # what my voice is saying, while the owner may interrupt it
             if self.call_mode and self.speaking():
-                # Do not record/recognize our own output; require a short quiet boundary afterward.
+                own = "" if self.window else self.spoken()
+            if self.call_mode and self.speaking() and not own:
+                # A question waits, or an echo could not be told apart: do not record our own output; require a short quiet boundary afterward.
                 before.clear()
-                rec, self.recording, pause = None, False, 0.0
+                rec, self.recording, pause, unbroken = None, False, 0.0, 0.0
                 self.activity=(time.monotonic(),False,0.0)
                 with self.lock:
                     if self.window:
@@ -299,6 +321,7 @@ class Ears:
             score = self.wake(frame)
             hit = score >= WAKE_AT and self.now - woke > 1.5
             loud = self.speech(frame) >= SPEECH_AT
+            unbroken = unbroken + FRAME_S if own and loud else 0.0
             if self.call_mode:
                 v=np.asarray(frame,dtype=np.float32)
                 level=float(np.sqrt(np.mean(v*v))/32768) if len(v) else 0.0
@@ -309,12 +332,16 @@ class Ears:
                 rec = Recording(list(before), self.now, True, window=self.window, generation=generation)
             elif rec is None:
                 rec = self._start_without_name(loud, pause, before, generation)
+                if rec is None and unbroken >= BARGE_S:
+                    rec = Recording(list(before)[-BARGE_PREROLL:], self.now, False, True, generation=generation, call_turn=True)
             pause = 0.0 if loud else pause + FRAME_S
             before.append(frame)
             self.recording = rec is not None
             if rec is None:
                 continue
             rec.frames.append(frame)
+            if own and own not in rec.own:
+                rec.own = f"{rec.own} {own}"
             if loud and rec.quiet:
                 rec.pauses += 1
             rec.heard, rec.quiet = rec.heard or loud, 0.0 if loud else rec.quiet + FRAME_S
@@ -337,10 +364,13 @@ class Ears:
                 rec.asked=rec.pauses
                 # Provisional recognition informs only the pause/explicit end-call decision.
                 self.jobs.put((Recording(list(rec.frames),rec.started,False,True,whole=rec,pauses=rec.pauses,
-                                         generation=rec.generation,call_turn=True),None))
+                                         generation=rec.generation,call_turn=True,own=rec.own),None))
             elif rec.called and not busy and not rec.window and rec.heard and rec.quiet >= EARLY_S and rec.asked != rec.pauses and self.jobs.empty():
                 rec.asked = rec.pauses
                 self.jobs.put((Recording(list(rec.frames), rec.started, True, True, whole=rec, pauses=rec.pauses, generation=rec.generation), None))
+            elif unbroken >= BARGE_S and not rec.hushed and self.jobs.empty():
+                unbroken = 0.0  # look again after as much speech
+                self.jobs.put((Recording(list(rec.frames), rec.started, False, True, whole=rec, generation=rec.generation, own=rec.own), False))
             elif busy and length - rec.peeked >= PEEK_S and self.jobs.empty():
                 rec.peeked = length
                 self.jobs.put((Recording(list(rec.frames), rec.started, True, rec.heard, whole=rec, generation=rec.generation), False))
@@ -380,9 +410,14 @@ class Ears:
                 if final is None and rec.whole:
                     with self.lock:
                         if rec.generation==self.generation:
-                            if self.call_mode and rec.call_turn and is_end_call(raw):
+                            if rec.own and is_echo(raw, rec.own):
+                                rec.whole.stopped = True
+                            elif self.call_mode and rec.call_turn and is_end_call(raw):
                                 rec.whole.stopped=True
                                 self._end_call()
+                            elif rec.call_turn and self._stops_task(raw):
+                                rec.whole.stopped=True
+                                self._stop_task()
                             else:
                                 rec.whole.early = (rec.pauses, raw)
                     continue
@@ -405,6 +440,11 @@ class Ears:
                         continue
                     if final:
                         self._deliver(raw, rec)
+                    elif rec.own:  # looked at while my voice speaks
+                        if not is_echo(raw, rec.own):
+                            self._barge(rec.whole)
+                        elif raw:  # nothing read, or a failed look, decides nothing
+                            rec.whole.stopped = True  # my own voice is dropped; listening starts afresh
                     elif is_stop_call(raw, busy=True) and rec.whole and not rec.whole.stopped and not self._for_one(raw, rec.whole):
                         rec.whole.stopped = True
                         self._stop()
@@ -415,6 +455,12 @@ class Ears:
                 if final:
                     with self.lock:
                         self.pending -= 1
+
+    def _barge(self, rec: Recording) -> None:
+        """The owner speaks over my voice: silence it, once for each recording."""
+        if not rec.hushed:
+            rec.hushed = True
+            self.on_wake()
 
     def _for_one(self, raw: str, whole: Recording) -> bool:
         """Still being spoken: "stop the let..." stops nothing yet. A bare "stop" waits once for the next look, 1.2 seconds."""
@@ -430,6 +476,16 @@ class Ears:
             self.flush()
         self.on_stop()
         self.answer(None)
+
+    def _stops_task(self, raw: str) -> bool:
+        """A stop said in a call while a task runs."""
+        return (self.on_stop_task is not None and self.busy() and not quoted_control(raw)
+                and (" ".join(_words(clean(raw))) in CALL_STOP_TASK or is_stop_call(raw)))
+
+    def _stop_task(self) -> None:
+        self.fragment, self.fragment_until = "", 0.0  # a half sentence from before the stop is off
+        self.on_stop_task()
+        self.answer(None)  # an open question gets no yes
 
     def _end_call(self) -> None:
         self.flush()
@@ -463,6 +519,10 @@ class Ears:
     def _deliver(self, raw: str, rec: Recording) -> None:
         if rec.stopped:
             return
+        if rec.own:
+            if is_echo(raw, rec.own):
+                return
+            self._barge(rec)  # it ended before the look in between
         if self.call_mode and quoted_control(raw):
             # Quoted phrases are not local controls or approval answers.
             if rec.call_turn:
@@ -475,6 +535,9 @@ class Ears:
             exact = " ".join(_words(raw))
             if exact in CALL_HUSH:
                 self.on_sound("hush", 0)
+                return
+            if self._stops_task(raw):
+                self._stop_task()
                 return
             if exact in CALL_CANCEL:
                 self._stop()

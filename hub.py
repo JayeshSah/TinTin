@@ -80,14 +80,8 @@ class Hub:
         process = getattr(engine, "process", None)
         return self.engine is engine and (not hasattr(engine, "process") or process is not None and process.poll() is None)
 
-    def native_voice_route(self, s=None) -> bool:
-        choice = settings.load() if s is None else s
-        return choice["harness"] == "codex_voice" or getattr(self,"active","") == "codex-native-voice"
-
     def need(self) -> Engine:
         with self.lock:
-            if self.native_voice_route():
-                raise Refused("Native Codex voice owns its terminal. Quit it before using OpenCode.")
             if settings.load()["harness"] == "companion":
                 raise Refused("Companion only: choose a model backend for conversation or model tasks.")
             self.used = time.monotonic()
@@ -123,8 +117,8 @@ class Hub:
 
     def refresh_catalog(self) -> None:
         """Explicit retry of local model discovery, not a model test or session restart."""
-        if settings.load()["harness"] != "opencode" or self.native_voice_route():
-            raise Refused("Select OpenCode and quit a native terminal before refreshing its model list.")
+        if settings.load()["harness"] != "opencode":
+            raise Refused("Select OpenCode before refreshing its model list.")
         if self.testing:
             raise Refused("A model compatibility test is running. Please wait until it is done.")
         with self.lock:
@@ -142,8 +136,6 @@ class Hub:
     # --- the two lists ------------------------------------------------------------
     def now(self) -> str:
         s = settings.load()
-        if getattr(self,"active","") == "codex-native-voice":
-            return "codex-native-voice"
         return "companion" if s["harness"] == "companion" else self.active or s["model"]
 
     def fits(self, slot: str, model: str) -> bool:
@@ -246,22 +238,20 @@ class Hub:
     def state(self) -> dict:
         s, error, models = settings.load(), self.catalog_error, self.models
         companion = s["harness"] == "companion"
-        native_voice = self.native_voice_route(s)
-        local_disabled = companion or native_voice
-        if not local_disabled and not self.audio_scanned:
+        if not companion and not self.audio_scanned:
             self.refresh_audio()
         # The selected OpenCode catalog is local discovery, not a live conversation.
         # Never retry a failed startup on every dashboard poll.
-        if not native_voice and s["harness"] == "opencode" and (not self.catalog_attempted or (self.engine is not None and not self.catalog_error)):
+        if s["harness"] == "opencode" and (not self.catalog_attempted or (self.engine is not None and not self.catalog_error)):
             self.catalog_attempted = True
             try:
                 models = self.list()
                 self.catalog_error = error = ""
             except EngineError as e:
                 self.catalog_error = error = f"The model program does not run: {e}"
-        marks, makers = ({} if local_disabled else exam.saved()), []
-        models = [] if local_disabled else [m for m in models if marks.get(full(m), {}).get("result") != "unsuitable"]  # tested and not safe for tasks: not offered any more
-        for id_, name, group, how, first in ([] if local_disabled else MAKERS + [(x["id"], x["name"], "key", "own", "") for x in settings.servers()]):
+        marks, makers = ({} if companion else exam.saved()), []
+        models = [] if companion else [m for m in models if marks.get(full(m), {}).get("result") != "unsuitable"]  # tested and not safe for tasks: not offered any more
+        for id_, name, group, how, first in ([] if companion else MAKERS + [(x["id"], x["name"], "key", "own", "") for x in settings.servers()]):
             mine = sorted(({"id": f"{id_}/{m['id']}", "name": m.get("name") or m["id"]} for m in models if m["providerID"] == id_), key=lambda m: m["name"])
             for m in mine:
                 m["mark"] = marks.get(m["id"])
@@ -271,17 +261,14 @@ class Hub:
             key = settings.read_key(id_) if how in ("key", "own", "chatgpt") else ""
             makers.append({"id": id_, "name": name, "group": group, "how": how, "connected": how == "call" or bool(mine), "key": key[-4:] if key else "", "models": mine, "pick": pick["id"] if pick else ""})
         only = private.load()
-        return {"active": self.now(), "nemotron_available": not local_disabled and nemotron_ready(), "codex_window": self.codex_window_status() if s["harness"] == "codex" or native_voice else {"available": False, "reason": "Codex is not selected."}, "slots": {k: {"rows": [], "more": []} for k in ("brain", "eyes")} if local_disabled else self.lists(), "private": only and {"name": only.name, "title": only.title}, "settings": s, "makers": makers, "tasks": [t.name for t in exam.TASKS], "testing": self.testing, "login": self.login and {k: self.login[k] for k in ("maker", "status", "text")},
-                "rag": self.rag.status(), "study": self.study.state(s), "kitten_appearance_status": self.kitten_appearance_status, "audio_devices": {} if local_disabled else self.audio_choices, "audio_status": "Native Codex controls its own audio; TinTin cannot observe microphone state." if native_voice else "No microphone in Companion only." if companion else self.audio_status, "audio_test": not local_disabled and os.environ.get("TINTIN_MARK3_AUDIO_TEST") == "1", "status": self.status if native_voice else "No account or AI model needed." if companion else self.status, "error": "" if local_disabled else error, "activity": activity(), "running": self.running()}
+        return {"active": self.now(), "nemotron_available": nemotron_ready(), "codex_window": self.codex_window_status() if s["harness"] in ("codex", "codex_voice") else {"available": False, "reason": "Codex is not selected."}, "slots": {k: {"rows": [], "more": []} for k in ("brain", "eyes")} if companion else self.lists(), "private": only and {"name": only.name, "title": only.title}, "settings": s, "makers": makers, "tasks": [t.name for t in exam.TASKS], "testing": self.testing, "login": self.login and {k: self.login[k] for k in ("maker", "status", "text")},
+                "rag": self.rag.status(), "study": self.study.state(s), "kitten_appearance_status": self.kitten_appearance_status, "audio_devices": {} if companion else self.audio_choices, "audio_status": "No microphone in Companion only." if companion else self.audio_status, "audio_test": not companion and os.environ.get("TINTIN_MARK3_AUDIO_TEST") == "1", "status": "No account or AI model needed." if companion else self.status, "error": "" if companion else error, "activity": activity(), "running": self.running()}
 
     # --- what the page can do --------------------------------------------------------
     def do(self, what: str, data: dict) -> None:
         if what == "slot":
             raise Refused("Priority lists are disabled. Use the Models page to choose one model.")
-        if self.native_voice_route():
-            if what not in ("set", "study", "kitten", "window", "everywhere", "rag_disable", "forget_memory"):
-                raise Refused("Native Codex voice uses its own terminal controls; quit it before choosing local model/audio tools.")
-        elif settings.load()["harness"] == "companion" and what not in ("set", "study", "kitten", "private", "everywhere", "rag_disable", "forget_memory"):
+        if settings.load()["harness"] == "companion" and what not in ("set", "study", "kitten", "private", "everywhere", "rag_disable", "forget_memory"):
             raise Refused("Companion only: choose a model backend for this action.")
         action = {"use": self.use, "test": self.test, "key": self.key, "server": self.server, "key_page": self.key_page, "forget": self.forget, "sign_in": self.sign_in, "set": self.set, "slot": self.slot, "window": self.window, "play": self.hear, "forget_memory": self.forget_memory,
                   "private": self.private, "everywhere": self.everywhere, "stop_task": self.stop_one, "rag_index": self.rag_index, "rag_disable": self.rag_disable, "refresh_audio": self.refresh_audio, "refresh_catalog": self.refresh_catalog, "study": self.study_action, "kitten": self.kitten_command}.get(what)
@@ -348,13 +335,15 @@ class Hub:
             pass
 
     def set(self, name: str, value) -> None:
-        if self.native_voice_route() and name in ("asr", "voice", "input_device", "output_device", "listen", "local", "speak", "pause", "speech_rate", "reuse_jarvis_openrouter", "codex_folder", "codex_session"):
-            raise Refused("Quit native Codex voice before changing local audio or local Codex settings.")
         if settings.load()["harness"] == "companion" and name == "reuse_jarvis_openrouter":
             raise Refused("Choose OpenCode before changing model account reuse.")
         if name == "reuse_jarvis_openrouter" and self.testing:
             raise Refused("Wait for the current model test before changing legacy key reuse.")
-        if name == "harness" and value in ("companion", "codex_voice") and (self.testing or self.login and self.login.get("status") == "pending"):
+        if name == "harness" and value == "codex_voice":
+            self.not_private("Codex voice cannot keep to one program.")
+            if self.testing or self.login and self.login.get("status") == "pending":
+                raise Refused("Finish the current test or sign-in first.")
+        if name == "harness" and value == "companion" and (self.testing or self.login and self.login.get("status") == "pending"):
             raise Refused("Wait for the current model test or sign-in to finish before switching.")
         if isinstance(name, str) and name.startswith("study_"):
             raise Refused("Use the Study page to change study settings.")

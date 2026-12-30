@@ -1,113 +1,112 @@
-# TinTin Mark 3 🐾
+# TinTin Mark 3
 
-> **EXPERIMENTAL • Windows desktop companion • MIT-licensed source**
->
-> This is a working research/development prototype, not a finished consumer assistant or a portable packaged installer. Local features are usable without an AI account. Provider voice, hardware audio, and cross-provider command routing have different capabilities and are not universally verified.
+> **BETA / EXPERIMENTAL** Windows desktop companion. MIT-licensed TinTin source; third-party dependencies and model assets have separate licenses.
 
-**Repository description:** Experimental Windows desktop companion with model-free study tools and optional local/native AI voice integrations.
+TinTin combines an animated kitten, local focus timer and study checklist, and optional AI calls. It is an evolving developer prototype, not a production-ready assistant, installer, or guarantee of computer control. You can use Companion only without a model, API key, or microphone.
 
-TinTin is a small desktop assistant with an animated kitten, focus timers, a local checklist, and optional AI backends. Choose Companion only for a quiet model-free workflow, or deliberately connect a supported agent. This source release contains no accounts, credentials, private settings, logs, model weights, provider histories or personal documents.
+## Current workflow
+
+1. Start TinTin in preview mode. Open the dashboard and Setup Guide, select a harness, and configure only the account and audio settings you need. The public fresh profile starts in Companion only; OpenCode is the recommended general-purpose harness after choosing to connect a model. The kitten can be enabled and customized independently. Setup may be skipped and reopened.
+2. Install/sign in to the selected provider's own CLI or connect a model supported by OpenCode. A provider subscription is not an interchangeable API key. Never copy another user's settings or keys.
+3. For an explicit voice test, start with `--live` and select **Start Call**. Use only one microphone application at a time. Native Claude Code and native Codex use their own voice services; OpenCode uses TinTin's selected local speech recognition and synthesis.
+4. Local kitten and Study controls work without a provider. Native provider voice does not yet have a validated bridge to those actions. Use the dashboard controls, not a promise from the model.
+5. End/close the call deliberately and check the microphone indicator, particularly during experimental native voice testing. Stop the application before changing source or audio assets.
+
+```mermaid
+flowchart TD
+  A[Launch TinTin: preview, mic off] --> B[Dashboard and Setup Guide]
+  B --> C{Choose harness}
+  C --> D[Companion only]
+  D --> E[Kitten + local Study timer/checklist]
+  C --> F[OpenCode + chosen model]
+  C --> G[Claude Code subscription]
+  C --> H[Codex native voice + local Git project]
+  F --> I[Explicit start call]
+  I --> J[Local STT: Whisper / optional Voz or Nemotron]
+  J --> K[Validated local commands or selected agent]
+  K --> L[Windows TTS default / optional local voices]
+  G --> M[Explicit start: provider CLI voice]
+  H --> N[Explicit start: owned Codex terminal + native F8]
+  M --> O[Provider handles speech and replies]
+  N --> O
+  L --> P[End call]
+  O --> P
+  P --> Q[Verify microphone stopped; return to idle]
+```
+
+The native paths do not use Piper or Whisper. Direct speech and typed provider commands do not pass through TinTin's local action dispatcher. The current native F8 launch is experimental, not a validated general computer-use bridge.
 
 ## What it looks like
 
-![TinTin dashboard coat choices from the actual approved renderer](docs/images/kitten-coats.png)
+![Kitten coat preview](docs/images/kitten-coats.png)
 
-*Actual staged dashboard, offscreen demo: choose from 15 approved artwork coats and local kitten controls. The desktop kitten's physical appearance is not represented as a live screenshot.*
+![Setup guide](docs/images/setup-guide.png)
 
-![Local Study checklist and running focus session](docs/images/study-focus.png)
+![Study checklist and focus timer](docs/images/study-focus.png)
 
-*Actual staged local Study dashboard with sample tasks and a running focus timer; no account or model required.*
+These are previously captured synthetic-data dashboard previews; exact appearance may differ in this beta. No personal account data or live microphone is shown. The kitten uses approved artwork and supports local customization and interaction.
 
-## Choose your agent
+## Run the source (Windows)
 
-| Mode | What it provides | Important limit |
-| --- | --- | --- |
-| Companion only (default for new profiles) | Kitten, local checklist, focus/Pomodoro, manual controls | No AI model, API key, account or microphone needed |
-| Codex (TinTin local voice) | Managed read-only native CLI text turns using TinTin's selected local audio; explicit completed-conversation handoff to Codex | May read accessible files. Handoff only after guarded completed/resumed TinTin session; TinTin pauses its writer. Actual native text + exact desktop thread handoff tested, physical foreground and voice not verified. |
-| Codex native voice (terminal) | Owner Start opens a fresh owned native Codex CLI terminal with scoped persona; `/voice` or F8 is operated manually | Native provider mic state unknown to TinTin. No shared TinTin local-action dispatcher or automatic mic. Use `/voice stop` and `/quit` before switching. Scope instruction discourages file/tool use, not a guarantee of no file reads. Physical native TUI/voice untested. |
-| Claude Code | Installed Claude Code's own voice and permission flow | Audio and data follow that provider's policy. Direct voice/typed provider windows do not have a verified shared TinTin action dispatcher. |
-| OpenCode | Choose an available model from explicitly connected API providers, free catalog or compatible local servers | Account/API access and usage limits differ; model compatibility checks may use allowance. No automatic provider fallback. A provider or model that is not offered is not claimed supported. |
+Requirements: Windows x64, Python 3.13 (the verified environment used 3.13.5), WebView2, Git, and optional provider-specific runtimes. Native Codex currently targets CLI 0.180.0 at the standard Windows installation path; other versions have not been verified. This is a source-only beta; a fresh installation is not physically verified.
 
-NVIDIA, Gemini, OpenRouter, OpenAI and Anthropic API connections are optional through OpenCode, as are Ollama and compatible servers. Mistral or DeepSeek models may appear if a connected provider actually lists them; there is no invented native DeepSeek/Mistral harness. Native Codex uses its own default model, separate from OpenCode selection. No API credentials are needed in Companion mode. A provider's subscription login is not interchangeable with an API key.
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-core.txt
+.\run_tintin.cmd --check
+.\run_tintin.cmd
+```
 
-**Named-browser example (TinTin-managed local commands):** An explicit owner request such as “Open YouTube in Comet” uses one guarded launch of the verified standard machine-installed Comet executable with the fixed YouTube homepage. It does not substitute the isolated browser or run a generic shell command. If the registration is missing or inconsistent, it refuses rather than choosing another browser. TinTin reports that it asked Comet to open the page; actual physical browser/page loading was not verified. Other browser destinations and native-provider direct voice routes do not inherit this special-case guarantee.
-
-## Quick start (source release)
-
-Requirements: Windows x64, Python 3.13 (the verified local environment used 3.13.5), WebView2 runtime, Git for Windows if using OpenCode, and optional Node.js/npm plus installed provider CLIs. No proprietary or model binaries are bundled. These are source installation steps, not an unattended installer; a brand-new downloaded environment has not been independently physical-tested.
-
-1. Extract/clone the source to any local folder you control. Do not copy private runtime files from another installation.
-2. In that folder create a Python environment:
-
-   ```powershell
-   py -3.13 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements-core.txt
-   ```
-
-   Versions record the verified environment; if a platform/build is unavailable, stop and resolve dependencies explicitly rather than bypassing safety pins. You may set `TINTIN_PYTHON` to an existing reviewed Python executable instead of creating another environment.
-3. Device-off preflight:
-
-   ```powershell
-   .\run_tintin.cmd --check
-   ```
-
-4. Open `run_tintin.cmd`. New profile defaults to Companion only, audio off, no provider started. Right-click the dot and open Dashboard for the first-run guide. Walk through Models, Voice, Kitten, Study, Safety, Activity; skip now or choose not to show automatically, and reopen Setup guide any time. No account is created or connected by the guide.
-
-![First dashboard setup guide](docs/images/setup-guide.png)
-
-*Actual staged first-run setup window, rendered in the offscreen fixture with sample/default state.*
-
-### Optional live audio and agents
-
-Install only the optional dependencies and independently licensed exact model assets you want. The local audio path is explicitly gated and validates pinned DLLs/model hashes. Do not disable the checks or download arbitrary replacements to get around them.
+You can set `TINTIN_PYTHON` to an existing reviewed Python environment. The portable launcher opens the app in device-off preview unless you deliberately pass `--live`. To try managed voice, install only the compatible audio/recognition dependencies you need, configure external pinned model assets, and run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-voice.txt
 .\run_tintin.cmd --live
 ```
 
-`--live` is a deliberate user action; it enables the existing live route, not idle wake. End an active local call before changing audio engines. **Whisper (NVIDIA GPU) remains the initial local recognizer. Nemotron (local CPU) is an optional selectable recognizer only when its assets are present; full verification runs on start.** No fallback secretly changes the user's selection. Voz and voices also require their pinned assets. Configure external directories outside the repo with the environment variables below; no model is downloaded by TinTin itself.
+Managed speech detection currently also needs the separately installed compatible `openwakeword` VAD package (the local tested version is 0.6.0), even when wake listening is off. Review that component and asset license before installation. No wake models are distributed here.
 
-| Variable | Purpose |
+The selected audio runtime may be explicitly configured with `TINTIN_AUDIO_VENV`. `TINTIN_MODEL_HOME`, `TINTIN_WHISPER_DIR`, `TINTIN_ARU_DIR`, `TINTIN_KOKORO_DIR`, `TINTIN_LEGACY_PIPER_DIR`, `TINTIN_VOZ_CLI_DIR`, `TINTIN_VOZ_WEIGHTS_DIR`, and `TINTIN_NEMOTRON_LAB` refer to external assets. Configure only the assets you have lawfully obtained under their own licenses. There are no model weights, voice files, wake-word assets, DLLs, generated logs or provider histories in this repository. Windows SAPI is the default managed voice; Piper and Kokoro are optional separately installed components, not default bundled voices. Whisper CUDA is the initial local recognizer; see [optional Nemotron setup](optional/NEMOTRON.md) for the separately obtained CPU option.
+
+For OpenCode, install its supported CLI separately and choose a model actually offered by your provider. Native CLI sign-ins, subscriptions and API usage may be subject to their own terms/charges. No credentials are needed in Companion-only mode. TinTin does not download the speech model artifacts or collect login secrets for publication.
+
+## Current beta status and pending work
+
+| Feature | Status |
 | --- | --- |
-| `TINTIN_PYTHON` | Optional path to chosen Python executable |
-| `TINTIN_AUDIO_VENV` | Explicit reviewed local audio environment; default is the project's `.venv` |
-| `TINTIN_MODEL_HOME` | External local model root (default `~/TinTinModels`) |
-| `TINTIN_WHISPER_DIR`, `TINTIN_ARU_DIR`, `TINTIN_KOKORO_DIR`, `TINTIN_LEGACY_PIPER_DIR` | Existing pinned local recognition / TTS asset folders |
-| `TINTIN_VOZ_CLI_DIR`, `TINTIN_VOZ_WEIGHTS_DIR` | External pinned Voz CLI and model directories |
-| `TINTIN_NEMOTRON_LAB` | External Nemotron root (default `~/TinTinModels/nemotron`); see [optional Nemotron setup](optional/NEMOTRON.md) |
-| `TINTIN_OPENCODE_PROGRAM` | Optional installed OpenCode CLI path; provider sign-in and keys stay user-controlled |
+| Local kitten and study controls | Implemented; prior offline interaction/timer tests passed. Physical behavior can vary. |
+| Setup and harness selection | Implemented; physical fresh-install acceptance remains pending. |
+| OpenCode managed call | Existing local pipeline. Broad real-world provider/model, microphone, latency and interruption tests remain pending. |
+| Claude Code native voice | Existing provider CLI route. Final live mute/hang-up test and exact target validation pending. |
+| Codex native voice | Local test observed F8, capture/render sessions, listening/speaking states and closure. Automatic native voice, current mute and cleanup behavior, CLI compatibility and spoken task execution are NOT fully verified. |
+| Companion-only microphone | Not implemented; this mode uses local UI controls. |
+| Native provider TinTin persona and companion/Study actions | Planned; no verified common native local-action bridge. |
+| Wake-word, talk-over and queue/cancellation | Idle wake is not validated; interruption heuristics are experimental and may miss instructions or hear speaker echo. No claim of full duplex/AEC or zero-loss delivery. |
+| Study planning | Local focus timer/checklist implemented; calendar sync, expanded planning and scheduling are future work. |
+| Additional harnesses | DeepSeek Harness and additional native integrations are future work, not supported options in this release. |
 
-Optional OpenCode users must install and sign in to their own compatible CLI, e.g. via its official instructions; the app does not fetch models, reuse unrelated credentials silently, or start a provider before explicit selection. Provider use may cost money. For native Codex and Claude install/authenticate their official CLI independently. Codex local voice requires an existing project path; native Codex voice opens a dedicated bundled companion workspace, not a user's arbitrary existing project. To end the native session use its own `/voice stop` then `/quit`. Do not assume it can manipulate local kitten/Study commands.
+**Important:** use native Codex/Claude voice only for supervised beta testing. Keep the provider terminal visible; if mute/hang-up is not confirmed or the mic indicator remains active, stop voice in that terminal and close the owned session manually. Do not rely on the call tile alone for microphone privacy. Do not grant administrator privileges or weaken provider/OS safeguards. The task queue and native cleanup are not production reliability guarantees. Known source-test gaps are recorded in [release notes](RELEASE_NOTES.md).
 
-## Safety and privacy
+### Development workflow
 
-- Companion tools and study countdown run locally. Local recognition/synthesis use the selected verified assets; model-provider text or native voice may leave the PC according to the selected route. Native code does not imply a guarantee of private audio or file access.
-- Saved settings, Windows Credential Manager keys, logs and memory remain local and are intentionally excluded from source publication. No credentials in configuration templates. Do not publish a working runtime folder or its generated `talk/CLAUDE.md` (contains local paths).
-- Review native provider permission prompts. TinTin-managed tools retain their existing approval guard; no guarantee is claimed that a native provider session uses these same controls. Private mode/document sharing restrictions are route-specific.
-- No wake listener is activated in this build. The legacy preference cannot enable an unverified idle capture. Manual terminal or call activation is required. Simultaneous voice while TTS is playing, acoustic echo cancellation, continuous active microphone and zero-loss queue behavior are **not release-verified**.
-- Do not give the app administrator rights or weaken sandbox, safety or audio verification to work around an installation error.
+Reproduce the exact issue in the existing working Mark 3, record a small acceptance checklist, keep the patch focused, run isolated offline tests, and have an independent reviewer challenge the result. Physical microphone/provider behavior requires an explicit owner test. Preserve working routes, do not claim untested functionality, and publish only reviewed source and notices. No user settings, handover files, temporary artifacts or secrets belong in Git.
 
-## Testing and known limitations
-
-The existing local source build passed broad offline/regression and independent review, including headless Chromium and the actual localhost dashboard endpoint. Native Codex read-only CLI text smoke and exact desktop-thread handoff were separately verified. Nemotron has a small synthetic WAV smoke, not a physical speech accuracy guarantee. New native terminal routing and persona were independently evaluated using mocked/offscreen tests. No actual provider subscription/model use is required to run the clean offline suite.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
-.\.venv\Scripts\python.exe -m playwright install chromium
-$env:QT_QPA_PLATFORM = 'offscreen'
-$env:PYTHONDONTWRITEBYTECODE = '1'
-.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests
+```mermaid
+flowchart LR
+  A[Reported issue] --> B[Reproduce and narrow cause]
+  B --> C[Minimal change in working source]
+  C --> D[Offline regression + independent review]
+  D --> E{Pass?}
+  E -- No --> B
+  E -- Yes --> F[Owner live test if needed]
+  F --> G[Document limits and check public inventory]
+  G --> H[Source-only beta release]
 ```
 
-The explicit Playwright browser install is optional for browser tests only; it is not part of app startup. `TINTIN_TEST_CHROMIUM` can point at an already installed headless executable. Test fixtures use synthetic local data; do not run them against a live app or real credentials. See `RELEASE_NOTES.md` for the precise clean candidate checks and exclusions.
+## Privacy, updates and rollback
 
-Still experimental: physical owner acceptance of the clean dashboard, actual native Codex voice and foreground window, external native provider command execution, integrated live audio/selected Nemotron, full-duplex/AEC, and broad cross-harness compatibility remain unverified. A model-free companion and local focus timer do not imply calendar sync or a proven always-listening system. The first-dashboard-run wizard is implemented; there is no separate install-time desktop popup or self-updating installer.
-
-## Updates and rollback
-
-Keep your runtime/settings privately outside Git history and retain a backup before updating source. Never replace a live runtime folder wholesale from this repository. Stop TinTin before updating the exact source allowlist; do not remove personal settings, history or model assets. Reuse an existing Python/model setup if it already works. If optional Nemotron was selected and a rollback version does not support it, switch explicitly back to Whisper before restoring code. `SOURCE_MANIFEST.csv` records the reviewed source-only files and hashes (the manifest does not hash itself). Generated runtime data is excluded by a deny-by-default `.gitignore`.
+Runtime settings, local logs, memories, browser profiles, API keys, generated provider instructions and private handovers are excluded by an allowlist. Keep them out of source control. Native provider audio/text is subject to that provider's policy. Local approval controls only govern operations routed through TinTin, not arbitrary native-provider actions. Stop TinTin before updating, retain a rollback and do not overwrite existing working settings/model assets. `SOURCE_MANIFEST.csv` records the release inventory and exact hashes.
 
 ## License and credits
 
-TinTin-owned source contributions are MIT licensed: [LICENSE](LICENSE). Existing upstream notices are preserved in [THIRD_PARTY.md](THIRD_PARTY.md) and [kitten/LICENSE-pixelpets.txt](kitten/LICENSE-pixelpets.txt). The included renderer artwork is the reviewed approved variant; its original PixelPets-derived behaviour/coat attribution is preserved in the source files. Screenshots are actual offscreen dashboard renders with sample data, not a claim of physical/live acceptance. External dependencies, providers, voices, models and native runtimes are separately licensed; no binary/model redistribution is implied by the project's MIT license.
+TinTin-owned contributions are [MIT](LICENSE). Existing [third-party notices](THIRD_PARTY.md) and [PixelPets artwork license](kitten/LICENSE-pixelpets.txt) are preserved. Windows voices are provided by the OS. Optional voice models (Piper, Kokoro, ASR and wake models), provider software and dependencies have their own terms; e.g. the optional phonemizer dependency is GPL-3.0. MIT does not grant rights to separately licensed models or software. Obtain assets yourself from lawful sources and review their applicable licenses before use. This repository distributes source only, not those external assets.

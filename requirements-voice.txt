@@ -5,8 +5,8 @@ cffi==2.1.1
 faster-whisper==1.2.1
 ctranslate2==4.9.4
 onnxruntime==1.32.0
-piper-tts==1.9.2
-kokoro-onnx==0.6.1
-phonemizer==3.6.0
+# Optional, install separately only if selected: piper-tts==1.9.2
+# Optional, install separately only if selected: kokoro-onnx==0.6.1
+# Optional, install separately only if selected: phonemizer==3.6.0
 scipy==1.18.1
 tokenizers==0.23.3

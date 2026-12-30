@@ -21,13 +21,15 @@ from typing import Callable, Iterable
 
 HERE = Path(__file__).resolve().parent
 CLAUDE = Path(shutil.which("claude") or Path.home() / ".local/bin/claude.exe")
-CALL, ESC = "/voice call", "\x1b"
+CALL, MUTE, ESC = "/voice call", "/voice mute", "\x1b"
 FRAME, RATE = 1280, 16000  # 80 ms
 WAKE_AT, PAUSE_S = 0.5, 5.0
 START_S = 45  # a call that has not started by then needs the owner
+MUTE_S = 4  # so long Claude Code may take to confirm that the microphone is off
 SEARCH_S = 5  # looking through all programs takes 0.14 s, so not every second
 EVENTS = ("UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "Notification", "Stop", "StopFailure", "SessionEnd")
 ENDED = re.compile(r"^[ ●⎿]*(Call ended\b.*?) *$", re.M)  # Claude Code draws a dot in front of its own lines
+MUTED = re.compile(r"^[ ●⎿]*Muted the microphone\. *$", re.M)  # the answer of Claude Code to /voice mute (2.1.358)
 AT_LIMIT = re.compile(r"Call ended\. Usage limit reached(\. Resets [\w :,()/]{1,40})?\.?")
 PRIVATE = re.compile(r"\S*@\S+|\w+://\S+|\b[A-Za-z]:[\\/].*|\\.*|(?<!\w)~?/.*|(?=[\w-]*\d)[\w-]{16,}")  # not for the log
 WAITS = {"permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"}
@@ -94,9 +96,9 @@ class Window:
         if pid is None:
             return False
         args = [sys.executable, str(HERE / "listener.py"), what, str(pid), text]
-        if what == "--show":
+        if what == "--show" or text == MUTE:  # a stuck console may not hold up the end of a call
             try:
-                return subprocess.run(args, creationflags=subprocess.CREATE_NO_WINDOW, timeout=1.5).returncode == 0
+                return subprocess.run(args, creationflags=subprocess.CREATE_NO_WINDOW, timeout=1.5 if what == "--show" else 5).returncode == 0
             except (OSError, subprocess.TimeoutExpired):
                 return False
         return subprocess.run(args, creationflags=subprocess.CREATE_NO_WINDOW).returncode == 0
@@ -104,7 +106,7 @@ class Window:
     def read(self) -> str:
         """What the window shows now."""
         pid = self.pid()
-        return "" if pid is None else subprocess.run([sys.executable, str(HERE / "listener.py"), "--read", str(pid)], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW).stdout.decode("utf8", "replace")
+        return "" if pid is None else subprocess.run([sys.executable, str(HERE / "listener.py"), "--read", str(pid)], capture_output=True, timeout=5, creationflags=subprocess.CREATE_NO_WINDOW).stdout.decode("utf8", "replace")
 
     def call(self, *, visible: bool = False) -> None:
         if self.pid() is None:
@@ -124,6 +126,7 @@ class Jarvis:
         self.window, self.show, self.find, self.clock = window, show, find, clock
         self.helper, self.opening, self.lock = None, 0.0, threading.RLock()
         self.asks, self.stalled, self.searched = False, False, -SEARCH_S
+        self.muted = None  # the call that was muted instead of ended
         self.at_limit: Callable[[str], None] | None = None
         self.ends: list[str] = []
 
@@ -137,7 +140,7 @@ class Jarvis:
         if self.asks and self.window.pid():
             return self.need("I need your answer. Click here.")
         self.asks = False
-        self.show("call" if self.helper else "idle")
+        self.show("idle" if not self.helper else "muted" if self.helper is self.muted else "call")
 
     def start(self, *, visible: bool = False) -> None:
         with self.lock:
@@ -147,6 +150,11 @@ class Jarvis:
                 if not self.helper:
                     self.helper = found[0]  # a call in another window
                     self.rest()
+                elif visible and self.helper is self.muted:  # only the owner unmutes, in the window itself
+                    self.muted = None
+                    self.window.ask("--show")
+                    self.rest()
+                    self.show("say", "Claude is muted. Type /voice unmute in its window")
                 return
             if self.asks and self.window.pid():  # typing now would answer the open question
                 self.need("Claude waits for an answer first. Click here.")
@@ -220,6 +228,8 @@ class Jarvis:
         """What Claude Code reports about itself."""
         kind, tool = m.get("hook_event_name"), str(m.get("tool_name") or "")
         with self.lock:
+            if kind == "UserPromptSubmit" and m.get("prompt") != MUTE:
+                self.muted = None  # somebody talks to Claude again: rather show a call too much than hide an open microphone
             if kind == "PermissionRequest" or kind == "PreToolUse" and tool in ("AskUserQuestion", "ExitPlanMode") or kind == "Notification" and m.get("notification_type") in WAITS:
                 self.need("I need your answer. Click here.")
             elif kind == "PreToolUse":
@@ -232,12 +242,37 @@ class Jarvis:
                 self.asks = False
                 self.rest()
 
+    def mute(self) -> bool:
+        """Mutes the call of the own window instead of ending it. False: nothing was typed or the mute is not confirmed, so the caller ends the call."""
+        import psutil
+        helper = self.helper
+        if not helper or self.opening or self.asks:  # typing now could answer the open question
+            return False
+        try:
+            if helper.ppid() != self.window.pid():
+                return False
+            before = self.window.read()
+            if not before.strip() or not self.window.ask("--type", MUTE):
+                return False
+            end = self.clock() + MUTE_S
+            while self.clock() < end:
+                if len(MUTED.findall(self.window.read())) > len(MUTED.findall(before)):  # an old line does not count
+                    self.muted = helper
+                    log("call muted")
+                    self.rest()
+                    return True
+                time.sleep(0.2)
+        except (psutil.Error, OSError, subprocess.SubprocessError):
+            pass
+        return False
+
     def quit(self) -> None:
         """Without the dot nobody would see the open microphone, so the call of the own window ends too. Also when another model takes over."""
         import psutil
+        helper = self.helper  # aside() may clear self.helper on another thread
         try:
-            if self.helper and self.helper.ppid() == self.window.pid():
-                self.helper.terminate()
+            if helper and helper.ppid() == self.window.pid():
+                helper.terminate()
         except psutil.Error:
             pass
         self.window.ask("--show")  # never leave a hidden window behind
@@ -248,7 +283,7 @@ class Jarvis:
             self.window.ask("--type", ESC)
         elif event == "tap" and self.stalled and self.window.ask("--show"):
             self.stalled = False
-        elif event == "start" or event == "tap" and not self.helper and not self.opening and not self.asks:
+        elif event == "start":  # never "tap": a click on a message may not open the microphone
             self.start(visible=True)
         elif event in ("tap", "show") and not self.window.ask("--show"):
             self.show("say", "This call runs in another window" if self.helper else "No Claude window is open")
@@ -374,6 +409,20 @@ def screen(k: ctypes.WinDLL) -> str:
     return "\n".join(rows)
 
 
+def input_is(shown: str, text: str) -> bool:
+    """Holds the input line of Claude Code exactly this text and nothing else? Every other draft, also one of several rows, and every question is a no."""
+    rows = shown.split("\n")
+    at = max((i for i, row in enumerate(rows) if re.match(r"[>❯](\s|$)", row)), default=-1)  # the last prompt sign; not yet compared with a real call
+    if at < 0 or rows[at][1:].strip() != text:
+        return False
+    for row in rows[at + 1:]:
+        if re.match("[─━]{3}", row):  # the line under the input. A draft is indented, so it cannot look like it
+            return True
+        if row.strip():
+            return False
+    return True
+
+
 def type_into(pid: int, text: str) -> bool:
     """Puts the text and Enter into the console of another program, without touching the keyboard or the focus. Escape goes alone."""
     class Key(ctypes.Structure):
@@ -389,16 +438,22 @@ def type_into(pid: int, text: str) -> bool:
     h = k.CreateFileW("CONIN$", 0xC0000000, 3, None, 3, 0, None)
 
     def send(chars: str) -> bool:
-        keys = [Record(1, Key(down, 1, {"\r": 0x0D, ESC: 0x1B}.get(c, 0), 0, c, 0)) for c in chars for down in (True, False)]
+        keys = [Record(1, Key(down, 1, {"\r": 0x0D, "\b": 0x08, ESC: 0x1B}.get(c, 0), 0, c, 0)) for c in chars for down in (True, False)]
         n = wintypes.DWORD()
         return bool(k.WriteConsoleInputW(h, (Record * len(keys))(*keys), len(keys), ctypes.byref(n))) and n.value == len(keys)
     if text == ESC:
         return send(text)
+    if text == MUTE and not input_is(screen(k), ""):  # a draft of the owner is neither changed nor sent
+        return False
     before = screen(k).count(text)
     if not send(text):
         return False
     time.sleep(0.5)  # Enter in the same moment would count as pasted text
-    if screen(k).count(text) <= before:  # not in the input line: a question is open, and Enter would answer it
+    if text == MUTE:
+        if not input_is(screen(k), text):
+            send("\b" * len(text))  # only what was typed here
+            return False
+    elif screen(k).count(text) <= before:  # not in the input line: a question is open, and Enter would answer it
         return False
     return send("\r")
 

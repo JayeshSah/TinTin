@@ -41,6 +41,7 @@ class Voice:
     def say(self, text: str, wait: bool = True) -> bool:
         """True when everything was really spoken. Without `wait` the answer is always True."""
         era, out = self.era, [False]
+        self.last = text
         with self.lock:
             self.active += 1
 

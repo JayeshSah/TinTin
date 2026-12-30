@@ -1,168 +1,342 @@
-"""One owner-controlled native Codex terminal; no TinTin capture or model turn."""
-from __future__ import annotations
+"""TinTin Mark 3 call tile adapter for a single owned Codex console."""
 
-import hashlib
+import json
+import os
 import subprocess
 import sys
 import threading
-import time
 from pathlib import Path
 
-from coders import environment
-from coders.codex import Codex
 import listener
 import private
+import settings
 
 HERE = Path(__file__).resolve().parent
-WORK = HERE / "native-voice-workspace"
-GUIDANCE_SHA256 = "79d2f71acc0a4877c642e6c8e007b402047e517b88a56ca95df93aafcfe55b70"
-READY = "Native Codex: Start opens terminal. Use /voice or F8 yourself."
-ACTIVE = "Native Codex terminal open. Voice controls are in that terminal."
-CLOSE = "In Codex, use /voice stop then /quit before changing or ending TinTin."
+TRACE = HERE / "log.txt"  # same app log as the owner's clicks
 
 
-def command(exe: str, folder: Path) -> list[str]:
-    # Interactive CLI, no positional prompt, no resume and no exec writer.
-    return [exe, "-C", str(folder), "-s", "read-only", "-a", "never",
-            "--disable", "hooks", "--disable", "plugins", "--disable", "apps"]
-
-
-def workspace() -> Path:
-    folder = WORK.resolve(strict=True)
-    guide = folder / "AGENTS.md"
-    if (folder.parent != HERE.resolve() or not folder.is_dir() or guide.resolve(strict=True).parent != folder
-            or hashlib.sha256(guide.read_bytes()).hexdigest() != GUIDANCE_SHA256):
-        raise OSError("Native voice identity unavailable")
-    return folder
-
-
-def reveal(pid: int) -> bool:
-    # Existing owned console-focus helper, only on explicit owner click.
+def trace(text):
+    # Worker state trace for diagnosing a call that opens but has no microphone.
+    import datetime
     try:
-        return subprocess.run([sys.executable, str(HERE / "listener.py"), "--show", str(pid)],
-                              creationflags=subprocess.CREATE_NO_WINDOW, timeout=1.5).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
+        with TRACE.open("a", encoding="utf-8") as out:
+            out.write(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") + " native-codex: " + text + "\n")
+    except OSError:
+        pass
+MUTE_S = 4  # so long Codex may take to confirm that the microphone is off
+READY = "Start call opens a fresh read-only Codex terminal and starts voice."
+FAILURES = {
+    "another_microphone_session": "Another app is using the microphone. End that call first.",
+    "busy": "A native Codex call is already open.",
+    "unsupported_cli": "This Codex version needs a new voice readiness check.",
+    "unverified_workspace": "Check the Codex installation and selected project.",
+    "not_ready": "Codex did not reach a verified empty prompt. Check sign-in and project trust.",
+    "no_owned_cli": "Codex could not open the selected project.",
+    "unconfirmed": "Codex voice did not connect. No second F8 was sent.",
+    "failed": "Codex voice could not start. Check the project and default audio device.",
+}
 
 
-class NativeVoice:
+class NativeCall:
     native_voice_route = True
 
-    def __init__(self, program):
-        self.program = program
+    def __init__(self, app):
+        self.app = app
         self.lock = threading.RLock()
-        self.child = None
-        self._shown = READY
-        self.retiring = False
-        self.ready_reason = self.preflight()
+        self.process = None
+        self.closing = False
+        self.retired = False
+        self.muting = False  # hang up asked for a mute, not confirmed yet
+        self.kept = False  # muted instead of ended: Codex stays open, the tile is closed
+        self.terminal = None
+        self.phase = "ready"
+        self.reason = READY
 
-    def preflight(self) -> str:
-        try:
-            workspace()
-            Codex().exe()
-            return READY
-        except Exception:
-            return "Native Codex CLI or scoped identity unavailable; no terminal started."
+    def render(self, phase, message):
+        self.phase, self.reason = phase, message
+        if self.retired or self.app.mode is not self:
+            return
+        live = phase in ("opening", "active", "muted", "ending") and not self.kept
+        self.app.show(
+            "call" if live else "muted",
+            message,
+            native_voice=phase,
+            call_active=live,
+            mic_on=phase == "active",
+            mute_supported=False,
+        )
+        self.app.hub.status = message
 
-    def running(self) -> bool:
+    def status(self):
+        return {
+            "available": self.terminal is not None and not self.closing,
+            "reason": self.reason,
+        }
+
+    def show_window(self):
         with self.lock:
-            return self.child is not None and self.child.poll() is None
-
-    def status(self) -> dict:
-        if self.running():
-            return {"available": True, "reason": CLOSE if self.retiring else self._shown}
-        return {"available": False, "reason": self._shown}
-
-    def render(self, text: str) -> None:
-        # Terminal running is not proof of voice or mic state.
-        self._shown = text
-        self.program.show("muted", text, native_voice=True,
-                          call_active=self.running(), mic_on=False, mute_supported=False)
-
-    def show_window(self) -> bool:
-        with self.lock:
-            if not self.running():
-                return False
-            return reveal(self.child.pid)
-
-    def start(self) -> bool:
-        with self.lock:
-            if self.running():
-                self.show_window()
-                return True
-            if self.retiring or not self.program.same() or self.program.mode is not self:
-                return False
-            if private.load() is not None:
-                self.render("Native Codex is unavailable in private mode.")
-                return False
-            old = getattr(self.program, "call", None)
-            if listener.calls() or (old and getattr(old, "opening", False)):
-                self.render("End the other Claude call first.")
+            if (
+                not self.terminal
+                or self.closing
+                or not self.process
+                or self.process.poll() is not None
+            ):
                 return False
             try:
-                folder = workspace()
-                args = command(Codex().exe(), folder)
-                startup = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=1)
-                self.child = subprocess.Popen(args, cwd=folder, env=environment(), startupinfo=startup,
-                                              creationflags=subprocess.CREATE_NEW_CONSOLE)
+                if not self.terminal.is_running():
+                    return False
+                return (
+                    subprocess.run(
+                        [
+                            sys.executable,
+                            "-B",
+                            str(HERE / "listener.py"),
+                            "--show",
+                            str(self.terminal.pid),
+                        ],
+                        creationflags=subprocess.CREATE_NO_WINDOW,
+                        timeout=1.5,
+                    ).returncode
+                    == 0
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                return False
+
+    def click(self, event):
+        if event == "hangup" and self.mute():
+            return
+        if event in ("hangup", "stop", "quit"):
+            self.stop()
+            return
+        if event in ("show", "tap"):
+            self.show_window()
+            return
+        if event != "start":
+            return
+        with self.lock:
+            if self.kept:  # only the owner unmutes, in the terminal itself
+                self.kept = False
+                self.render("muted", "Codex is muted. Type /voice unmute in its terminal.")
+                self.show_window()
+                return
+            if (
+                self.retired
+                or self.process is not None
+                or not self.app.same()
+                or self.app.mode is not self
+            ):
+                return
+            if (
+                settings.load()["harness"] != "codex_voice"
+                or os.getenv("TINTIN_MARK3_AUDIO_TEST") != "1"
+            ):
+                return
+            if private.load() is not None:
+                self.render("blocked", "Turn off private mode before a Codex call.")
+                return
+            if listener.calls() or getattr(
+                getattr(self.app, "call", None), "opening", False
+            ):
+                self.render("blocked", "End the Claude call first.")
+                return
+            try:
+                from native_f8_worker import selected_project
+
+                selected_project()
             except Exception:
-                self.child = None
-                self.render("Native Codex could not open. Check installed CLI and scoped workspace.")
+                self.render("blocked", "Select a local Git project in Models.")
+                return
+            self.closing = False
+            self.terminal = None
+            try:
+                proc = subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-B",
+                        "-u",
+                        str(HERE / "native_f8_worker.py"),
+                        "--host",
+                    ],
+                    cwd=HERE,
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+            except OSError:
+                self.render("blocked", FAILURES["failed"])
+                return
+            self.process = proc
+            trace("worker started pid=%s" % proc.pid)
+            threading.Thread(target=self.drain_errors, args=(proc,), daemon=True).start()
+            self.render("opening", "Connecting to Codex…")
+            threading.Thread(target=self.monitor, args=(proc,), daemon=True).start()
+            try:
+                proc.stdin.write(b"start\n")
+                proc.stdin.flush()
+            except OSError:
+                self.stop()
+
+    def drain_errors(self, proc):
+        for line in proc.stderr:
+            trace("worker stderr: " + line.decode("utf-8", "replace").rstrip())
+
+    def monitor(self, proc):
+        reason = None
+        confirmed = False
+        try:
+            for line in proc.stdout:
+                event = json.loads(line)
+                state = event["state"]
+                trace("worker state: " + json.dumps(event, ensure_ascii=False))
+                with self.lock:
+                    if self.process is not proc:
+                        return
+                    if state == "closed":
+                        confirmed = all(
+                            event.get(key) is True
+                            for key in ("capture_stopped", "cli_exited", "host_exited")
+                        )
+                    if self.closing or self.retired:
+                        continue
+                    if state in FAILURES:
+                        reason = FAILURES[state]
+                    if state == "mute_refused" and self.muting:
+                        self.stop()
+                        continue
+                    if state == "f8_sent":
+                        import psutil
+
+                        try:
+                            p = psutil.Process(event["pid"])
+                            if p.name().lower() == "codex.exe" and any(
+                                a.pid == proc.pid for a in p.parents()
+                            ):
+                                self.terminal = p
+                        except psutil.Error:
+                            pass
+                    if state == "microphone_active":
+                        self.render(
+                            "active",
+                            "Codex voice connected. Use the terminal for native mute.",
+                        )
+                    if state == "status" and self.phase in ("active", "muted"):
+                        muted = "muted" in event.get("markers", []) or not event.get(
+                            "capture_in_job"
+                        )
+                        # A closed microphone alone is no mute: the worker then ends the call.
+                        self.kept = muted and (
+                            self.kept or self.muting and "muted" in event.get("markers", [])
+                        )
+                        self.muting = self.muting and not self.kept
+                        self.render(
+                            "muted" if muted else "active",
+                            "Codex microphone paused."
+                            if muted
+                            else "Codex voice connected.",
+                        )
+        except (OSError, KeyError, ValueError, TypeError):
+            reason = FAILURES["failed"]
+        finally:
+            self.finish(proc, reason, confirmed)
+
+    def finish(self, proc, reason, confirmed):
+        try:
+            if not proc.stdin.closed:
+                proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            rc = proc.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            rc = proc.wait()
+        proc.stdout.close()
+        with self.lock:
+            if self.process is not proc:
+                return
+            if not confirmed and self.terminal is not None:
+                reason = "Voice shutdown unconfirmed. Check Codex."
+            elif rc and not self.closing:
+                reason = reason or FAILURES["failed"]
+            self.terminal = None
+            self.process = None
+            self.closing = self.muting = self.kept = False
+            self.render("blocked" if reason else "ready", reason or READY)
+
+    def mute(self):
+        """Hang up mutes a connected call first. False: the caller ends the call."""
+        with self.lock:
+            proc = self.process
+            if not proc or self.closing or self.muting or self.phase != "active":
                 return False
-            if not self.running():
-                self.child = None
-                self.render("Native Codex exited before the terminal was ready.")
+            try:
+                proc.stdin.write(b"mute\n")
+                proc.stdin.flush()
+            except (OSError, ValueError):
                 return False
-            self.render(ACTIVE)
+            self.muting = True
+            timer = threading.Timer(MUTE_S, self.mute_timeout, (proc,))
+            timer.daemon = True
+            timer.start()
             return True
 
-    def click(self, event: str) -> None:
-        if event == "start":
-            self.start()
-        elif event in ("show", "tap"):
-            self.show_window()
-        elif event in ("mute", "unmute", "stop", "hangup", "quit"):
-            if self.running():
-                message = ("Mute or unmute in Codex using /voice mute." if event in ("mute", "unmute")
-                           else CLOSE)
-                self.render(message)
-                self.show_window()
-            else:
-                self.render(self.preflight())
-
-    def tick(self) -> None:
+    def mute_timeout(self, proc):
         with self.lock:
-            if self.child is not None and self.child.poll() is not None:
-                self.child = None
-                self.render(self.preflight())
+            if self.process is proc and self.muting:
+                self.stop()
 
-    def retire(self) -> None:
-        # Do not terminate an interactive terminal, send keystrokes or guess that its mic stopped.
+    def stop(self):
         with self.lock:
-            self.retiring = True
-            if self.running():
-                self.render(CLOSE)
-        while self.running():
-            time.sleep(.15)
-        self.tick()
+            proc = self.process
+            if not proc or self.closing:
+                return
+            self.closing = True
+            self.muting = self.kept = False
+            self.render("ending", "Ending Codex call…")
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+            threading.Thread(
+                target=self.stop_timeout, args=(proc,), daemon=True
+            ).start()
+
+    @staticmethod
+    def stop_timeout(proc):
+        try:
+            proc.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            if proc.poll() is None:
+                proc.kill()
+
+    def retire(self):
+        with self.lock:
+            self.retired = True
+            self.stop()
+            proc = self.process
+        if proc:
+            self.stop_timeout(proc)
 
 
-def run_call(program, choice: dict) -> None:
-    """Program.run's separate native TUI lifecycle. No Ears, Voice or exec transport."""
-    mode = NativeVoice(program)
-    program.loaded.clear()
-    program.mode, program.gave_way = mode, False
-    program.hub.show_window = mode.show_window
-    program.hub.codex_window_status = mode.status
-    mode.render(mode.ready_reason)
+def run_call(app, choice):
+    app.loaded.clear()
+    call = NativeCall(app)
+    app.mode = call
+    app.gave_way = False
+    app.hub.show_window = call.show_window
+    app.hub.codex_window_status = call.status
+    call.render("ready", READY)
     try:
-        while program.same():
-            mode.tick()
-            program.hub.changed.wait(.15)
+        while app.same():
+            if call.process and private.load() is not None:
+                call.stop()
+            app.hub.changed.wait(0.25)
     finally:
-        # Keep Program and its singleton mutex alive until the exact owned CLI exits.
-        # This also fences provider switches after an unsuccessful native-stop request.
-        mode.retire()
-        program.hub.show_window = lambda: False
-        program.hub.codex_window_status = lambda: {"available": False, "reason": "Native Codex terminal is closed."}
-        program.mode = None
+        call.retire()
+        app.hub.show_window = lambda: False
+        app.hub.codex_window_status = lambda: {
+            "available": False,
+            "reason": "Codex voice is closed.",
+        }
+        app.mode = None

@@ -182,9 +182,58 @@ def _speech_rate():
     return load()["speech_rate"]
 
 
+def windows_voices():
+    # Installed Windows (SAPI) voice names, for the voice list. Empty when PowerShell or SAPI is missing.
+    import subprocess
+    script = ("Add-Type -AssemblyName System.Speech; "
+              "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+              "$s.GetInstalledVoices() | ForEach-Object { $_.VoiceInfo.Name }; $s.Dispose()")
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=30, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def _windows_voice(voice_name=""):
+    # Windows built-in voice (SAPI through PowerShell). Text and voice name go through environment variables, never into the script.
+    import subprocess, tempfile, wave, os
+    rate = max(-10, min(10, round((_speech_rate() - 1) * 4)))
+    script = ("Add-Type -AssemblyName System.Speech; "
+              "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+              f"$s.Rate = {rate}; "
+              "if ($env:TINTIN_TTS_VOICE) { $s.SelectVoice($env:TINTIN_TTS_VOICE) }; "
+              "$s.SetOutputToWaveFile($env:TINTIN_TTS_OUT); "
+              "$s.Speak($env:TINTIN_TTS_TEXT); $s.Dispose()")
+
+    def make(text):
+        fd, path = tempfile.mkstemp(suffix=".wav")  # one file per sentence: sentences may synthesize in parallel
+        os.close(fd)
+        try:
+            env = dict(os.environ, TINTIN_TTS_OUT=path, TINTIN_TTS_TEXT=text, TINTIN_TTS_VOICE=voice_name)
+            subprocess.run(["powershell", "-NoProfile", "-Command", script], env=env, check=True, timeout=60)
+            with wave.open(path) as w:
+                raw = w.readframes(w.getnframes())
+                rate_hz = w.getframerate()
+                width, chans = w.getsampwidth(), w.getnchannels()
+        finally:
+            os.remove(path)
+        data = np.frombuffer(raw, dtype="<i2" if width == 2 else np.uint8).astype(np.float32)
+        if width == 2:
+            data = data / 32768.0
+        else:
+            data = (data - 128.0) / 128.0
+        if chans > 1:
+            data = data.reshape(-1, chans).mean(axis=1)
+        return data, int(rate_hz)
+    return make
+
+
 def synthesizer(name):
     require_live_audio()
     _runtime()
+    if name == "windows" or name.startswith("windows:"):
+        return _windows_voice(name.split(":", 1)[1] if ":" in name else "")
     if name == "kokoro-bf_emma":
         folder = model_dir("TINTIN_KOKORO_DIR", KOKORO_DIR, KOKORO_FILES)
         # Reuse the reviewed local phonemizer; fail closed if its exact files differ.

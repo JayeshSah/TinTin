@@ -512,7 +512,6 @@ def ui() -> SimpleNamespace:
             self.auto_compact = False
             self.kitten_drag_constraint = None  # optional Pet owns visible bounds and swept collision
             self.call_started, self.mic_on, self.mute_supported = None, False, False
-            self.native_voice = False
             self.shadow = Shadow()
             super().__init__(self.shadow)  # owned by the shadow, so it always lies above it
             self.setAccessibleName("TinTin call tile" if call_tile else "Jarvis")
@@ -626,8 +625,6 @@ def ui() -> SimpleNamespace:
                 # Backend metadata is authoritative; never infer a running microphone in preview.
                 if type(m.get("companion_only")) is bool:
                     self.companion_only = m["companion_only"]
-                if type(m.get("native_voice")) is bool:
-                    self.native_voice = m["native_voice"]
                 active = self.audio_enabled and not self.companion_only and m.get("call_active", kind == "call" or (kind not in ("idle", "muted", "loading") and self.call_started is not None))
                 previous_kind = self.message["kind"]
                 if active and not self.closing_call:
@@ -641,6 +638,8 @@ def ui() -> SimpleNamespace:
                     if self.call_started is not None:
                         self.tile_open = False
                     self.closing_call = False
+                    if m.get("native_voice") == "blocked" or (m.get("native_voice") == "ready" and not self.message.get("native_voice")):
+                        self.tile_open = True
                 self.call_started = (self.clock() if self.call_started is None else self.call_started) if active else None
                 self.mic_on = bool(self.audio_enabled and not self.companion_only and m.get("mic_on", kind == "call" or (active and kind not in ("muted",))))
                 self.mute_supported = bool(m.get("mute_supported", False))
@@ -800,27 +799,29 @@ def ui() -> SimpleNamespace:
             v = {"kind": kind, "text": said, "id": m.get("id", 0), "seconds": seconds_of(m.get("seconds")), "texts": [], "buttons": [], "wave": None}
             sign = wrap(f"Only {self.only}", SMALL, 180, 1)[0] if self.only else ""
             waiting = self.mic_waiting()
-            if self.call_tile and self.tile_open and (kind in ("idle", "muted", "call") or waiting):
+            # Companion only: the call panel (Call off, mute, hang up) is not shown. The kitten stays.
+            if self.call_tile and self.tile_open and not self.companion_only and (kind in ("idle", "muted", "call") or waiting):
                 live = self.call_started is not None
                 left = "mute" if self.mic_on else "unmute" if live else "start"
                 title = "Mute" if self.mic_on or not self.audio_enabled else "Unmute" if live else "Start call"
                 if live and not self.mute_supported:
                     title = "Mute n/a"
                 status = ("Mic on" if self.mic_on else "Mic off") + (" · Preview" if not self.audio_enabled else " · In call" if live else " · Ready")
+                native = m.get("native_voice")
+                if native:
+                    status = {"ready":"Codex ready", "opening":"Connecting...", "active":"Codex mic active",
+                              "muted":"Codex mic paused", "ending":"Ending call...", "blocked":"Check Models"}.get(native,"Codex")
+                    if live:
+                        left, title = "show", "Codex"
                 if self.companion_only:
                     title, status = "Call off", "Companion | Mic off"
-                if self.native_voice:
-                    left, title = ("show", "Terminal") if live else ("start", "Start Codex")
-                    if live:
-                        status = ("Stop in terminal" if "/voice stop" in said else
-                                  "Mute in terminal" if "/voice mute" in said else "Voice in terminal")
-                    else:
-                        status = "Native voice ready" if not said or "Start opens terminal" in said else "See dashboard"
-                v["texts"].append((13, 30, 18, status, SMALL, "soft" if self.native_voice else "green" if self.mic_on else "red"))
+                v["texts"].append((13, 30, 18, status, SMALL, "green" if self.mic_on else "red"))
                 if sign:
                     v["texts"].append((13, 47, 13, wrap(sign, SMALL, 149, 1)[0], SMALL, "soft"))
-                v["buttons"] = [(left, title, (11, 62, 74, 30)), ("hangup", "Stop info" if self.native_voice and live else "Hang up", (93, 62, 74, 30)), ("dashboard", "…", (144, 7, 24, 21))]
-                disabled = [] if self.audio_enabled and not self.companion_only and (not live or self.mute_supported or self.native_voice) else [left]
+                v["buttons"] = [(left, title, (11, 62, 74, 30)), ("hangup", "Hang up", (93, 62, 74, 30)), ("dashboard", "…", (144, 7, 24, 21))]
+                disabled = [] if self.audio_enabled and not self.companion_only and (not live or self.mute_supported) else [left]
+                if native in ("active","muted") and live and self.audio_enabled:
+                    disabled = []
                 if waiting:
                     v["mic_wave"] = (132, 40)
                 if self.focus_state:
@@ -925,7 +926,7 @@ def ui() -> SimpleNamespace:
                 elapsed = 0 if self.call_started is None else max(0, int(self.clock() - self.call_started))
                 p.setPen(color(look["ink"]))
                 p.setFont(font(23, True))
-                p.drawText(QRectF(13, 4, 125, 29), MIDDLE, "Codex" if self.native_voice else f"{elapsed // 60:02}:{elapsed % 60:02}")
+                p.drawText(QRectF(13, 4, 125, 29), MIDDLE, f"{elapsed // 60:02}:{elapsed % 60:02}")
             else:
                 pulse = "call" if self.auto_compact and self.mic_waiting() else self.view["kind"]
                 iris(p, QPointF(x, y), r, pulse, look, now, left, left / self.view["seconds"])
@@ -1020,7 +1021,7 @@ def ui() -> SimpleNamespace:
                     self.apply_focus(None)
                 return
             if self.call_tile and (self.view["kind"] in ("idle", "muted", "call") or self.mic_waiting()):
-                if event == "tap" and not self.tile_open:
+                if event == "tap" and not self.tile_open and not self.companion_only:
                     self.auto_compact = False
                     self.manual_until = self.clock() + MIC_MANUAL_S
                     self.tile_open = True  # expanding is not permission to start listening
@@ -1028,9 +1029,6 @@ def ui() -> SimpleNamespace:
                     return
                 if event == "hangup" and self.tile_open:
                     live = self.audio_enabled and self.call_started is not None
-                    if self.native_voice and live:
-                        self.send("hangup", self.view["id"])  # native stop is manual; never fake a closed terminal
-                        return
                     self.tile_open, self.closing_call = False, live
                     self.auto_compact = False
                     self.relayout_tile()

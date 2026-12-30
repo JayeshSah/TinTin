@@ -98,7 +98,7 @@ class Pet:
         self.started = time.monotonic()
         self.limit = session_limit(os.environ)
         self.idle_enabled=self.limit is None and config.get("kitten_legacy_art") is not True
-        self.idle_due=time.monotonic()+random.uniform(300,600)
+        self.idle_due=time.monotonic()+random.uniform(900,1800)
         self.idle_blocked=True
         self.idle_was_quiet=False
         self.idle_auto_until=0.
@@ -253,16 +253,16 @@ class Pet:
             self.report("hidden:display_unsafe")
             return False
 
-    def defer_idle(self):
+    def defer_idle(self, keep_owner=False):
         if not self.idle_enabled:return
-        self.idle_due=time.monotonic()+random.uniform(300,600)
+        self.idle_due=time.monotonic()+random.uniform(900,1800)
         self.idle_was_quiet=False
         if self.idle_auto_until and self.initialized:
-            self.send("butterfly-cancel" if self.idle_auto_awake else "idle-cancel")
+            self.send("butterfly-cancel" if self.idle_auto_awake else "idle-cancel",keepOwner=bool(keep_owner))
         self.idle_auto_until=0.
         self.idle_auto_awake=False
 
-    def idle_activity(self,d,*,clear,quiet):
+    def idle_activity(self,d,*,clear,quiet,owner_activity=False):
         """Low-frequency visual-only companion behavior on the existing tick."""
         if not self.idle_enabled:return
         now=time.monotonic()
@@ -270,7 +270,7 @@ class Pet:
         if awake!=self.idle_awake_mode:
             self.idle_awake_mode=awake;self.idle_awake_tried=False;self.idle_was_quiet=False
         if not clear:
-            if not self.idle_blocked or self.idle_auto_until:self.defer_idle()
+            if not self.idle_blocked or self.idle_auto_until:self.defer_idle(keep_owner=owner_activity)
             self.idle_blocked=True
             return
         if self.idle_blocked:
@@ -302,16 +302,19 @@ class Pet:
             return
         if not self.idle_was_quiet:
             self.idle_was_quiet=True
-            self.idle_due=now+random.uniform(300,600)
+            self.idle_due=now+random.uniform(900,1800)
             return
         if now>=self.idle_due:
             choice=random.random()
-            stroll=d.get("mode")=="home" and choice<.67
-            butterfly=d.get("mode")=="home" and choice>=.85
-            self.idle_due=now+random.uniform(300,600)
+            docked=d.get("mode")=="home"
+            stroll=docked and choice<.35
+            butterfly=docked and .35<=choice<.55
+            roll=.55<=choice<.73
+            stretch=docked and .73<=choice<.88
+            self.idle_due=now+random.uniform(900,1800)
             self.idle_auto_until=now+16.
-            self.send("idle-wake",stroll=stroll,butterfly=butterfly)
-            self.report("idle:stroll" if stroll else "idle:butterfly" if butterfly else "idle:look")
+            self.send("idle-wake",stroll=stroll,butterfly=butterfly,roll=roll,stretch=stretch)
+            self.report("idle:stroll" if stroll else "idle:butterfly" if butterfly else "idle:roll" if roll else "idle:stretch" if stretch else "idle:look")
 
     def control_box(self):
         # Reserve the tile's morph envelope, not a one-frame-old shape.
@@ -573,8 +576,6 @@ class Pet:
             if not self.offscreen:
                 if self.limit is not None and time.monotonic()-self.started>=self.limit:
                     self.close("timeout"); return
-                if self.u.GetAsyncKeyState(0x1B)&0x8000:
-                    self.close("escape"); return
             self.root.setProperty("nowMs",(time.monotonic()-self.started)*1000)
             self.root.wake()
             if self.root.property("fault"):
@@ -716,6 +717,7 @@ class Pet:
                 mx=d["x"]+MID+(px-ox-d["x"]-MID)/self.scale
                 my=d["y"]+GROUND+(py-oy-d["y"]-GROUND)/self.scale
                 self.send("pointer",x=mx,y=my)
+            owner_activity=near and (px,py)!=self.last_cursor
             self.last_cursor=(px,py)
             # Quiet, settled sleep already uses the original reduced cadence.
             # Poll less often only while truly idle; no loss of real mic/drag/
@@ -735,7 +737,7 @@ class Pet:
             clear=(safe and not body_overlap and not near and not orb_moved and not morphing
                    and kind in ("idle","muted","stopped") and not state["mic"] and state["phase"]!="live"
                    and not getattr(self.body,"grip",None) and not self.drag and not focus.get("active") and not focus.get("notice"))
-            self.idle_activity(d,clear=clear,quiet=sleepy and not d.get("roll") and not d.get("stroking"))
+            self.idle_activity(d,clear=clear,quiet=sleepy and not d.get("roll") and not d.get("stroking"),owner_activity=owner_activity)
             cadence=SLEEP_TICK_MS if sleepy else ACTIVE_TICK_MS
             if self.timer.interval()!=cadence:
                 self.timer.setInterval(cadence)

@@ -193,3 +193,88 @@ def test_selected_codex_harness_routes_to_existing_native_call(monkeypatch, tmp_
     p.run()
     assert p.hub.active == "codex-native" and not p.call_session_open
     assert calls == ["preferences", "validated", (p, choice)]
+
+@pytest.mark.parametrize("first, muted", [(False, True), (True, True), (True, False)])  # first: CLAUDE_MUTE_FIRST
+def test_lost_local_engine_also_ends_claude_window_microphone(quiet, monkeypatch, first, muted):
+    first and monkeypatch.setattr(J, "CLAUDE_MUTE_FIRST", True)
+    from types import SimpleNamespace
+    p=program()
+    p.call_session_open=True
+    closed=[]
+    p.call=SimpleNamespace(helper=object(), opening=False, mute=lambda: closed.append("mute") or muted, quit=lambda: closed.append("quit"))
+    old=SimpleNamespace(process=SimpleNamespace(poll=lambda:7))
+    p.hub=SimpleNamespace(engine_current=lambda engine:False, changed=threading.Event())
+    talk=SimpleNamespace(stopped=threading.Event(),quit=threading.Event(),muted=threading.Event(),working=True,
+                         voice=SimpleNamespace(hush=lambda:None),
+                         ears=SimpleNamespace(forget=lambda:None,answer=lambda a:None))
+    crew=SimpleNamespace(lost=lambda:None)
+    assert p.recover_local_engine(old,talk,crew,threading.Event())
+    assert closed == (["quit"] if not first else ["mute"] if muted else ["mute", "quit"])
+
+
+@pytest.mark.parametrize("first, muted", [(False, True), (True, True), (True, False)])  # first: CLAUDE_MUTE_FIRST
+def test_hang_up_mutes_first_and_ends_the_call_only_without_a_confirmation(quiet, monkeypatch, first, muted):
+    """The real click loop and the real call object, with a fake window and a fake call."""
+    from types import SimpleNamespace
+    first and monkeypatch.setattr(J, "CLAUDE_MUTE_FIRST", True)
+    kept = first and muted
+    monkeypatch.setenv("TINTIN_MARK3_AUDIO_TEST", "1")
+    now, asked, mine = [100.0], [], Call(7)
+    monkeypatch.setattr(J.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    window = Window(); window.ask = lambda *a: asked.append(a) or True
+    window.read = lambda: "Muted the microphone." if muted and asked else "> "
+    p = program(); p.call_session_open, p.clicks, p.over = True, ["hangup"], threading.Event()
+    p.mode = p.call = L.Jarvis(window, p.show, lambda: [] if mine.ended else [mine], lambda: now[0]); p.call.helper = mine
+    alive = iter((True, False)); p.alive = lambda: next(alive)
+    p.show_sign = lambda: None; p.publish_mic_activity = lambda now: None
+    p.hub = SimpleNamespace(study_tick=lambda: None, tidy=lambda: None, close=lambda: pytest.fail("the local model was stopped")); p.web = SimpleNamespace(keep=lambda: None)
+    p.watch()
+    assert asked == ([("--type", "/voice mute")] if first else []) + ([] if kept else [("--show",)])
+    assert mine.ended is not kept and p.shown[-1][0] == ("muted" if kept else "idle")
+
+
+def test_a_claude_call_is_ended_and_not_muted_until_a_live_test_passed():
+    assert J.CLAUDE_MUTE_FIRST is False  # owner decision, 30 Dec 2026
+
+
+def native_call(monkeypatch, tmp_path, app):
+    """A connected native Codex call with a fake worker. Nothing goes into the real log."""
+    import io
+    from unittest.mock import Mock
+    import native_codex_voice as native
+    monkeypatch.setattr(native, "TRACE", tmp_path / "native-trace.log")
+    monkeypatch.setattr(native.threading, "Timer", lambda *a: Mock()); monkeypatch.setattr(native.threading.Thread, "start", lambda self: None)
+    call = native.NativeCall(app); app.mode = call
+    call.process = Mock(stdin=io.BytesIO()); call.process.wait.return_value = 0
+    call.render("active", "connected")
+    return call
+
+
+def test_a_claude_call_in_another_window_ends_the_codex_call_and_does_not_mute_it(quiet, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    monkeypatch.setenv("TINTIN_MARK3_AUDIO_TEST", "1"); monkeypatch.setattr(J.time, "sleep", lambda s: None)
+    p = program(); p.clicks, p.over = [], threading.Event()
+    p.hub = SimpleNamespace(study_tick=lambda: None, tidy=lambda: None); p.web = SimpleNamespace(keep=lambda: None)
+    p.show_sign = lambda: None; p.publish_mic_activity = lambda now: None
+    codex = native_call(monkeypatch, tmp_path, p); p.call = SimpleNamespace(aside=lambda: True)
+    alive = iter((True, False)); p.alive = lambda: next(alive)
+    p.watch()
+    assert codex.closing and codex.process.stdin.closed and not codex.muting
+
+
+@pytest.mark.parametrize("marker, kept", [("muted", True), ("/voice", False)])
+def test_only_the_word_muted_keeps_codex_a_closed_microphone_does_not(quiet, monkeypatch, tmp_path, marker, kept):
+    import json
+    from types import SimpleNamespace
+    p = program(); p.hub = SimpleNamespace()
+    codex, seen = native_call(monkeypatch, tmp_path, p), []
+    codex.click("hangup")
+    def worker():
+        yield json.dumps({"state": "status", "markers": [marker], "capture_in_job": kept})
+        seen.append((codex.kept, codex.muting))
+        yield json.dumps({"state": "status", "markers": [], "capture_in_job": False})
+        seen.append(codex.kept)
+        yield '{"state":"capture_ended"}'  # the worker ends the call about 1.4 s after the microphone closed
+        yield '{"state":"closed","capture_stopped":true,"cli_exited":true,"host_exited":true}'
+    codex.process.stdout = worker(); codex.monitor(codex.process)
+    assert seen == [(kept, not kept), kept] and codex.phase == "ready" and codex.process is None and not codex.kept

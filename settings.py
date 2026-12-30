@@ -12,7 +12,7 @@ SERVERS = FILE.with_name("servers.json")  # other model servers: name and addres
 CALL = "claude-call"  # the fast voice call of Claude Code
 # The separate Eyes/model screenshot feature is deferred; preserve old stored settings for rollback.
 EYES_ENABLED = False
-DEFAULTS = {"setup_seen": False, "setup_suppressed": False, "model": CALL, "listen": False, "pause": 1.0, "voice": "aru-female-0", "speech_rate": 1.5, "asr": "whisper-cuda", "kitten_enabled": True, "kitten_legacy_art": False, "kitten_coat": "Ginger Cream", "kitten_scale": 1.5, "harness": "companion", "codex_folder": "", "codex_session": "fresh", "reuse_jarvis_openrouter": False, "input_device": "", "output_device": "", "speak": True, "pictures": False, "local": True, "tasks": 3,
+DEFAULTS = {"setup_seen": False, "setup_suppressed": False, "model": CALL, "listen": False, "pause": 1.0, "voice": "windows", "speech_rate": 1.5, "asr": "whisper-cuda", "kitten_enabled": True, "kitten_legacy_art": False, "kitten_coat": "Ginger Cream", "kitten_scale": 1.5, "harness": "companion", "codex_folder": "", "codex_session": "fresh", "reuse_jarvis_openrouter": False, "input_device": "", "output_device": "", "speak": True, "pictures": False, "local": True, "tasks": 3,
             "diary": True, "search": False, "keep_days": 90,  # see memory.py
             "study_goal": "", "study_tasks": [], "study_done": [], "study_focus": 25, "study_rest": 5, "study_reminders": False,
             "brain": [CALL], "eyes": [], "pictures_hour": 60}  # see slots.py. `model` is always the first of `brain`
@@ -30,11 +30,6 @@ def load() -> dict:
         d = {}
     d = d if isinstance(d, dict) else {}
     s = {k: d[k] if type(d.get(k)) is type(v) else v for k, v in DEFAULTS.items()}
-    # Existing pre-harness settings retain the previous OpenCode default; only a new/empty profile is Companion-only.
-    if d and type(d.get("harness")) is not str:
-        s["harness"] = "opencode"
-    if d and type(d.get("kitten_enabled")) is not bool:
-        s["kitten_enabled"] = False
     s["brain"], s["eyes"] = _names(d.get("brain")) or [s["model"]], _names(d.get("eyes"))  # a file from before the lists has only `model`
     s["model"] = s["brain"][0]
     if not 0.8 <= s["speech_rate"] <= 2.5:
@@ -71,7 +66,7 @@ def change(**new) -> dict:
             d["kitten_enabled"] = True  # explicit companion selection; visual launcher gate still applies
         if d["asr"] not in ("whisper-cuda", "voz", "nemotron"):
             raise ValueError("Unknown local recognizer")
-        if d["voice"] not in ("aru-female-0", "one", "two", "kokoro-bf_emma"):
+        if d["voice"] not in ("aru-female-0", "one", "two", "kokoro-bf_emma", "windows") and not d["voice"].startswith("windows:"):
             raise ValueError("Unknown local voice")
         d["tasks"] = min(5, max(1, d["tasks"]))  # at the same time
         FILE.write_text(json.dumps(d, indent=1), "utf8")
