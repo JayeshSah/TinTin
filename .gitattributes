@@ -1,0 +1,3 @@
+# Preserve exact bytes for pinned guidance, renderer art, and licensed source.
+* -text
+*.sh text eol=lf

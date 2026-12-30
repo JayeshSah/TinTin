@@ -1,0 +1,121 @@
+{
+ "release": "v1.4.0",
+ "zip_sha256": "2afaf434abbdf4e5172f0e4a4fc38638dc1f9731eb94894c0aec8280689ba984",
+ "cli": {
+  "BlocksRuntime.dll": [
+   11776,
+   "a91e07e08517239f5c1977521104eb1c6624af06bdc2f81681cd9985094c25fc"
+  ],
+  "DesertAnt_Tongue.bundle/Info.plist": [
+   508,
+   "f0fc69aa7414e1cf551a245126eb7fec4922ce6bf5cf527d34012ac2d724d99e"
+  ],
+  "DesertAnt_Tongue.bundle/tongue_int8.bin": [
+   2104940,
+   "2cea7b6a92be043c58596d0b6f482fbc27fb901e5697d77159247d3ec6bdf767"
+  ],
+  "DesertAnt_Tongue.bundle/tongue_meta.json": [
+   2654,
+   "f75911864d9f020f3e17b89c02a1fe3de731f2aab67580db4ec6a1ac1f971ec8"
+  ],
+  "Foundation.dll": [
+   4680192,
+   "a9910e44b81417960b0cb1617c4dff11e0a40dfb1e6c472bd460570d549552c4"
+  ],
+  "FoundationEssentials.dll": [
+   5712896,
+   "f62e6a338ebe50f064e79772005742dc84407ef80d59ff48c420908ad09b3704"
+  ],
+  "FoundationInternationalization.dll": [
+   1473024,
+   "72b53457e8487c3c8a6e0ba9f84213130ca5396c674c44c4272f7e4c88566700"
+  ],
+  "FoundationNetworking.dll": [
+   1477120,
+   "96f8a705e21a65657e6ab4e9a7d3f96381aacbe11a426a76e5879e5c73400a27"
+  ],
+  "THIRD_PARTY_NOTICES.md": [
+   16664,
+   "bc4dc7d4ef9db8ee87d24e77845e6aafbae084db033dd83f8cd151a12d5b57a1"
+  ],
+  "_FoundationICU.dll": [
+   38234112,
+   "13bba641889bf7af6c2aad68ef6fccc9bd11024b70994350883e8406969b0748"
+  ],
+  "desertant.exe": [
+   139035648,
+   "79ff318ab3832895eca856b3b47c82dae053850bd9cc8d479d73aa636a24dccf"
+  ],
+  "dispatch.dll": [
+   236032,
+   "21f77a74b04f8a17a39f27dbbe28d2dbe9d9d27c74f9c424a0af1bc0e208a642"
+  ],
+  "fonts/InclusiveSans-Bold.ttf": [
+   61128,
+   "7296eac0d933000e579055c6a4bf4256f99e9541297a7d48b0c0988486d670b2"
+  ],
+  "fonts/InclusiveSans-Regular.ttf": [
+   61204,
+   "60b0a175f990e2791251011e9e5779b054b84c55d65976007435f97579fa27f6"
+  ],
+  "fonts/OFL.txt": [
+   4398,
+   "0690e0819628a20c5ee68388a7bae621e5c3e53be57276169decd00111d8f2cf"
+  ],
+  "swiftCRT.dll": [
+   38912,
+   "d268b244f49df64dea271bc7f65487a2e9b199e7918eae3b12d40fa0020ccdf4"
+  ],
+  "swiftCore.dll": [
+   6064128,
+   "9c99ecae58073042c9621e285222bd63f1f20b5c5d61aae2f761eabf9b02ed72"
+  ],
+  "swiftDispatch.dll": [
+   145408,
+   "77b906be4c67d035f77694a041c7fb7c994a9785d541b731a8107a3494cca438"
+  ],
+  "swiftObservation.dll": [
+   120320,
+   "df407d2fdf36d406b6b32ab6c2fe6b2fdcdb16a1a688835fadc0b51c7796709b"
+  ],
+  "swiftSynchronization.dll": [
+   76288,
+   "630e8facae0cb1699dd9b520e788ca5495b5475c8ca61b21bca4a1538c6e4cb4"
+  ],
+  "swiftWinSDK.dll": [
+   34816,
+   "7188ff2d60befe128256ad1c74ed045683d2183bd03af9ffff554c408debb581"
+  ],
+  "swift_Concurrency.dll": [
+   522752,
+   "eeef47d3806eea0c3d68d5ea7590bdfef8b5751d90852b2857665854a7a7e1a0"
+  ],
+  "swift_RegexParser.dll": [
+   858624,
+   "b8172a0ce6c8fa201be7d2fca4c03dbcb59bcc785eb5207edae7383fd069f02d"
+  ],
+  "swift_StringProcessing.dll": [
+   700928,
+   "e836ff724e540aa565125d5c3391b4c39223fecf1a0b19e993a8eeec25afed60"
+  ]
+ },
+ "weights_revision": "v0.7.0",
+ "weights": {
+  "embedding.f16": [
+   10487040,
+   "07163e5f6f8a68f9ffeed7a8ff770c68098c2db216232321912188bd614b9a72"
+  ],
+  "meta.json": [
+   584,
+   "2b5fa951d70cbbab49fccf31836521be8305d0d9557b9bedf45cc8dcdc61b53b"
+  ],
+  "vocab.json": [
+   78654,
+   "3eb2f73e8853dce5156c2ed97c0b1bb84eb4ebd201eb1761d15977fc1ea31490"
+  ],
+  "ant/encoder.antk": [
+   387874848,
+   "7def8b0981dbbfa4ba1c6390d014184f4de27c03a4c0b722920fd0539c8be58f"
+  ]
+ }
+}

@@ -1,0 +1,5 @@
+# Optional local RAG backend dependencies; private indexing remains opt-in.
+onnxruntime==1.32.0
+tokenizers==0.23.3
+scipy==1.18.1
+sqlite-vec==0.1.9

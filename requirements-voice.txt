@@ -1,0 +1,12 @@
+# Optional existing local voice runtime. Native model/DLL assets are not included.
+-r requirements-core.txt
+sounddevice==0.5.6
+cffi==2.1.1
+faster-whisper==1.2.1
+ctranslate2==4.9.4
+onnxruntime==1.32.0
+piper-tts==1.9.2
+kokoro-onnx==0.6.1
+phonemizer==3.6.0
+scipy==1.18.1
+tokenizers==0.23.3
