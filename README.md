@@ -4,13 +4,45 @@
 
 TinTin combines an animated kitten, local focus timer and study checklist, and optional AI calls. It is an evolving developer prototype, not a production-ready assistant, installer, or guarantee of computer control. You can use Companion only without a model, API key, or microphone.
 
-## Current workflow
+## Quick start (Windows)
 
-1. Start TinTin in preview mode. Open the dashboard and Setup Guide, select a harness, and configure only the account and audio settings you need. The public fresh profile starts in Companion only; OpenCode is the recommended general-purpose harness after choosing to connect a model. The kitten can be enabled and customized independently. Setup may be skipped and reopened.
-2. Install/sign in to the selected provider's own CLI or connect a model supported by OpenCode. A provider subscription is not an interchangeable API key. Never copy another user's settings or keys.
-3. For an explicit voice test, start with `--live` and select **Start Call**. Use only one microphone application at a time. Native Claude Code and native Codex use their own voice services; OpenCode uses TinTin's selected local speech recognition and synthesis.
-4. Local kitten and Study controls work without a provider. Native provider voice does not yet have a validated bridge to those actions. Use the dashboard controls, not a promise from the model.
-5. End/close the call deliberately and check the microphone indicator, particularly during experimental native voice testing. Stop the application before changing source or audio assets.
+**Want just the kitten and focus timer?** Use Companion only. No account, API key, model or microphone is needed.
+
+1. Clone or download this repository and open PowerShell in its root folder.
+2. Install Python 3.13 (the previously tested version is 3.13.5), Git if cloning, and Microsoft WebView2.
+3. Create the local Python environment, install the core dependencies, and run the preflight:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-core.txt
+.\run_tintin.cmd --check
+.\run_tintin.cmd
+```
+
+4. In the first-run Setup guide, choose **Use without AI** or configure an installed agent. **Skip for now** leaves setup available from the dashboard. The fresh public profile defaults to Companion only.
+5. Open **Kitten** to choose a coat, size and local actions; open **Study** to save a goal, checklist and focus/break timer. Use the dashboard's information menu to quit.
+
+For voice, choose a harness below and follow the optional setup instructions. The default launcher is a device-off preview; voice testing requires a deliberate `--live` launch and **Start call**. This remains a source-only beta; a fresh installation is not physically verified.
+
+## Choose a workflow
+
+| Mode | Use it for | Requirements |
+| --- | --- | --- |
+| Companion only | Kitten, focus timer, checklist and local controls | Core installation only; no account or audio |
+| OpenCode (recommended general-purpose agent) | AI-assisted tasks through the managed TinTin pipeline | Installed OpenCode, provider/model configuration, optional local voice dependencies |
+| Native Claude Code | Provider's native conversation/voice | Installed Claude Code and its own authorised sign-in; supervised live beta |
+| Native Codex | Provider's native conversation/voice | Installed compatible Codex CLI, selected local Git project, authorised sign-in; supervised live beta |
+
+A provider subscription is not an API key. Configure accounts only through the supported provider sign-in or settings. Don't copy another user's credentials.
+
+## How to use a call
+
+1. Quit the preview, then start with `.\run_tintin.cmd --live` after configuring the appropriate harness. Use only one microphone application at a time.
+2. On the dashboard select the configured agent and explicitly choose **Start call**. Managed OpenCode voice uses local recognition and synthesis; native Claude/Codex use their own voice services.
+3. For Companion or Study actions, use their dashboard controls. Native voice does not yet have a validated bridge to these actions. Clicks on messages/tiles are not permission to open a microphone.
+4. End the call deliberately; verify that the microphone indicator has stopped. If a native call fails to close or mute, stop voice directly in its owned provider terminal. See [known limitations](#current-beta-status-and-pending-work).
+
+## Workflow diagram
 
 ```mermaid
 flowchart TD
@@ -44,18 +76,11 @@ The native paths do not use Piper or Whisper. Direct speech and typed provider c
 
 ![Study checklist and focus timer](docs/images/study-focus.png)
 
-These are previously captured synthetic-data dashboard previews; exact appearance may differ in this beta. No personal account data or live microphone is shown. The kitten uses approved artwork and supports local customization and interaction.
+These screenshots were refreshed on 1 January 2027 from the current dashboard HTML with synthetic local fixture data. The capture checked all 15 coat thumbnails and the sample focus countdown; it produced no external requests or JavaScript errors. No real account data or microphone was used. They show the UI, not proof of a physical voice call.
 
-## Run the source (Windows)
+## Optional voice and provider setup (Windows)
 
-Requirements: Windows x64, Python 3.13 (the verified environment used 3.13.5), WebView2, Git, and optional provider-specific runtimes. Native Codex currently targets CLI 0.180.0 at the standard Windows installation path; other versions have not been verified. This is a source-only beta; a fresh installation is not physically verified.
-
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-core.txt
-.\run_tintin.cmd --check
-.\run_tintin.cmd
-```
+Windows x64, Python 3.13, WebView2 and Git are the core requirements. Native Codex currently targets CLI 0.180.0 at the standard Windows installation path; other versions have not been verified. See Quick start above for the core installation.
 
 You can set `TINTIN_PYTHON` to an existing reviewed Python environment. The portable launcher opens the app in device-off preview unless you deliberately pass `--live`. To try managed voice, install only the compatible audio/recognition dependencies you need, configure external pinned model assets, and run:
 
@@ -71,6 +96,8 @@ The selected audio runtime may be explicitly configured with `TINTIN_AUDIO_VENV`
 For OpenCode, install its supported CLI separately and choose a model actually offered by your provider. Native CLI sign-ins, subscriptions and API usage may be subject to their own terms/charges. No credentials are needed in Companion-only mode. TinTin does not download the speech model artifacts or collect login secrets for publication.
 
 ## Current beta status and pending work
+
+The 1 January 2027 update refreshes documentation and screenshots only; the 30 December experimental source savepoint is unchanged. Current source regression and physical acceptance remain incomplete.
 
 | Feature | Status |
 | --- | --- |
@@ -109,4 +136,4 @@ Runtime settings, local logs, memories, browser profiles, API keys, generated pr
 
 ## License and credits
 
-TinTin-owned contributions are [MIT](LICENSE). Existing [third-party notices](THIRD_PARTY.md) and [PixelPets artwork license](kitten/LICENSE-pixelpets.txt) are preserved. Windows voices are provided by the OS. Optional voice models (Piper, Kokoro, ASR and wake models), provider software and dependencies have their own terms; e.g. the optional phonemizer dependency is GPL-3.0. MIT does not grant rights to separately licensed models or software. Obtain assets yourself from lawful sources and review their applicable licenses before use. This repository distributes source only, not those external assets.
+TinTin-owned contributions are [MIT](LICENSE). Credit to **JOhnsonKC201 / PixelPets** for the original MIT-licensed kitten behaviour, palettes and animation ideas on which TinTin's renderer builds, and **Saad Kamal and Opensky contributors** for MIT-licensed command phrases adapted from [Opensky](https://github.com/saadkamal/opensky). See the [complete third-party notices](THIRD_PARTY.md) and [PixelPets artwork license](kitten/LICENSE-pixelpets.txt). Windows voices are provided by the OS. Optional voice models (Piper, Kokoro, ASR and wake models), provider software and dependencies have their own terms; e.g. the optional phonemizer dependency is GPL-3.0. MIT does not grant rights to separately licensed models or software. Obtain assets yourself from lawful sources and review their applicable licenses before use. This repository distributes source only, not those external assets.
