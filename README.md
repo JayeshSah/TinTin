@@ -97,7 +97,7 @@ For OpenCode, install its supported CLI separately and choose a model actually o
 
 ## Current beta status and pending work
 
-The 1 January 2027 update refreshes documentation and screenshots only; the 30 December experimental source savepoint is unchanged. Current source regression and physical acceptance remain incomplete.
+The first 1 January 2027 update refreshed documentation and screenshots; the subsequent source layout and naming cleanup preserves the existing workflow. Current source regression and physical acceptance remain incomplete.
 
 | Feature | Status |
 | --- | --- |
@@ -113,6 +113,14 @@ The 1 January 2027 update refreshes documentation and screenshots only; the 30 D
 | Additional harnesses | DeepSeek Harness and additional native integrations are future work, not supported options in this release. |
 
 **Important:** use native Codex/Claude voice only for supervised beta testing. Keep the provider terminal visible; if mute/hang-up is not confirmed or the mic indicator remains active, stop voice in that terminal and close the owned session manually. Do not rely on the call tile alone for microphone privacy. Do not grant administrator privileges or weaken provider/OS safeguards. The task queue and native cleanup are not production reliability guarantees. Known source-test gaps are recorded in [release notes](RELEASE_NOTES.md).
+
+### Source layout
+
+- `tintin.py`: canonical application controller and launcher entry point; `listener.py` owns the native Claude call adapter.
+- `audio/`: local speech recognition, text-to-speech, device routing and pinned audio/native status helpers. Model weights remain external.
+- `agent/`, `coders/`, `kitten/`: existing desktop/browser tooling, provider CLI adapters and kitten renderer.
+- `tests/`: isolated and fixture-driven regression tests; not required for normal companion use.
+- `jarvis.py` and the two root audio pin helpers are tiny backwards-compatible import aliases for older launchers, not separate implementations. Existing settings, credential targets, work directories and IPC identifiers are not migrated with this source reorganisation.
 
 ### Development workflow
 

@@ -5,8 +5,8 @@ import time
 import numpy as np
 import pytest
 
-from ears import Ears, Window, clean, complete, is_stop_call, sound_command
-from voice import Voice
+from audio.ears import Ears, Window, clean, complete, is_stop_call, sound_command
+from audio.voice import Voice
 
 GAP = "." * 20  # longer than the pause that ends a sentence
 
@@ -158,7 +158,7 @@ def test_sound_commands(said, want): assert sound_command(said) == want
 
 def test_muted_microphone_is_closed(monkeypatch):
     import sys, types
-    from ears import microphone
+    from audio.ears import microphone
     opened = []
     class In:
         samplerate, channels, dtype = 16000, 1, "int16"
@@ -166,7 +166,7 @@ def test_muted_microphone_is_closed(monkeypatch):
         def start(self):
             opened.append(1); [self.cb(np.zeros((1280, 1), np.int16), 1280, None, None) for _ in range(3)]
         def close(self,ignore_errors=False): opened.append(-1)
-    import local_audio
+    from audio import local_audio
     fake = types.SimpleNamespace(InputStream=In, PortAudioError=OSError)
     monkeypatch.setattr(local_audio, "audio_backend", lambda: fake)
     monkeypatch.setattr(local_audio, "endpoint", lambda *_: (None, 16000))
@@ -177,7 +177,7 @@ def test_muted_microphone_is_closed(monkeypatch):
 
 def test_sound_is_never_written_or_sent():
     import inspect, re as r
-    import ears as E, voice as V
+    from audio import ears as E; from audio import voice as V
     code = inspect.getsource(E) + inspect.getsource(V)
     assert not r.search(r"open\(|\.write_|\.save|sf\.|wave|socket|requests|urllib|http", code.replace("out.write(", "").replace('r"https?://', ""))
 
@@ -204,12 +204,12 @@ def test_an_error_in_the_text_thread_is_reported():
 
 
 def test_stop_after_other_words_and_a_misheard_name():
-    from ears import after_name
+    from audio.ears import after_name
     assert is_stop_call(after_name("and so we went home. Hey Travis, stop."))
 
 
 def test_paths_are_spoken_short():
-    from voice import speakable
+    from audio.voice import speakable
     assert speakable("I am about to run this command: Remove-Item -LiteralPath 'C:\\Users\\me\\My Files\\holiday plan.txt'. Yes or no?") == "I am about to run this command: Remove-Item -LiteralPath 'holiday plan.txt in My Files'. Yes or no?"
     assert speakable("Saved in C:\\Users\\me\\Documents\\a.txt.") == "Saved in a.txt in Documents."
     assert speakable("Free space on C:\\ is low") == "Free space on C: is low"

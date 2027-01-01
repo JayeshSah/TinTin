@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 import threading
 import pytest
-import codex_call, hub, settings, jarvis, local_audio
+import codex_call; import hub; import settings; import tintin as jarvis; from audio import local_audio
 
 def test_scoped_codex_guidance_agrees_with_shared_identity():
     import live_context

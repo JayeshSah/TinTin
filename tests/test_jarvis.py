@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-import jarvis as J
+import tintin as J
 import listener as L
 
 
@@ -85,7 +85,7 @@ def test_no_claude_call_while_private_mode_is_on(monkeypatch):
 
 
 def test_ambiguous_audio_waits_for_owner_before_live_start(monkeypatch):
-    import local_audio, settings
+    from audio import local_audio; import settings
     monkeypatch.setenv("TINTIN_MARK3_AUDIO_TEST", "1")
     monkeypatch.setattr(settings, "load", lambda: {"harness":"opencode", "model":"openai/test", "input_device":"", "output_device":""})
     monkeypatch.setattr(local_audio, "set_endpoint_preferences", lambda *_: None)
@@ -126,7 +126,7 @@ def test_lost_or_replaced_local_engine_closes_old_call_without_replaying(quiet):
 
 def test_companion_only_program_startup_never_loads_provider_or_audio(monkeypatch):
     from types import SimpleNamespace
-    import local_audio, settings
+    from audio import local_audio; import settings
     monkeypatch.setenv("TINTIN_MARK3_AUDIO_TEST","1")
     monkeypatch.setattr(settings,"load",lambda:{"harness":"companion"})
     monkeypatch.setattr(local_audio,"set_endpoint_preferences",lambda *_:pytest.fail("companion audio preflight"))
@@ -175,7 +175,7 @@ def test_mic_visual_activity_uses_only_current_unmuted_local_call(monkeypatch):
 
 def test_selected_codex_harness_routes_to_existing_native_call(monkeypatch, tmp_path):
     from types import SimpleNamespace
-    import codex_call, local_audio, settings
+    import codex_call; from audio import local_audio; import settings
     choice = {"harness": "codex", "codex_folder": str(tmp_path), "codex_session": "resume"}
     monkeypatch.setenv("TINTIN_MARK3_AUDIO_TEST", "1")
     monkeypatch.setattr(settings, "load", lambda: choice)

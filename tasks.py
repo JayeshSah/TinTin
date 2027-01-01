@@ -305,7 +305,7 @@ class Crew:
             self.engine.interrupt(t.session)
         except Exception as e:
             self.log(f"stop did not reach {t.name}: {e}")
-            self.news.put((None, f"The model of {t.name} did not take the stop. It can do no more steps, but quit Jarvis to be sure."))
+            self.news.put((None, f"The model of {t.name} did not take the stop. It can do no more steps, but quit TinTin to be sure."))
 
     # --- events of the engine
     def event(self, kind: str, data: dict) -> None:
@@ -446,7 +446,7 @@ class Crew:
         """What the model of a task is told about the others."""
         with self.lock:
             others = [x.name for x in self._running() if x is not (t or self.front)]
-        return (f"[From Jarvis: you are {(t or self.front).name}. At the same time these run: {', '.join(others)}. Do only your own order, in your own windows and files.]") if others else ""
+        return (f"[From TinTin: you are {(t or self.front).name}. At the same time these run: {', '.join(others)}. Do only your own order, in your own windows and files.]") if others else ""
 
     def find(self, name: str, also_gone: bool = False) -> list[Task]:
         """The tasks that this name can mean."""

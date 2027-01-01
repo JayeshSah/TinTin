@@ -39,7 +39,7 @@ PLAIN = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'
 
 def plain(text: str) -> str:
     """As it can stand inside "..." of a command, without invisible signs."""
-    text = re.sub(r"\[(?=\W*from\W+jarvis)", "(", text, flags=re.I)  # only Jarvis talks like this
+    text = re.sub(r"\[(?=\W*from\W+(?:tintin|jarvis))", "(", text, flags=re.I)  # only Jarvis talks like this
     return " ".join("".join(c for c in text.translate(PLAIN) if unicodedata.category(c) not in ("Cf", "Cc", "Co", "Cn") or c in "\n\t").split())
 
 

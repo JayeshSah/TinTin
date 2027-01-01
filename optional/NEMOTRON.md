@@ -1,6 +1,6 @@
 # Optional Nemotron CPU recognizer assets (not bundled)
 
-The source wrapper `nemotron_local.py` exposes Nemotron only when expected external local assets are present. It verifies the pinned adapter digest and file presence/sizes for display, then validates the archive/model/runtime binary inventory and SHA-256 on actual selected recognizer load. No model is downloaded or automatically selected. Pinned assets can disappear or be corrupted; change to Whisper explicitly if unavailable.
+The source wrapper `audio/nemotron_local.py` exposes Nemotron only when expected external local assets are present. It verifies the pinned adapter digest and file presence/sizes for display, then validates the archive/model/runtime binary inventory and SHA-256 on actual selected recognizer load. No model is downloaded or automatically selected. Pinned assets can disappear or be corrupted; change to Whisper explicitly if unavailable.
 
 Set `TINTIN_NEMOTRON_LAB` to an external directory if you already have the exact compatible CPU runtime and model. The default is `~/TinTinModels/nemotron`. The expected structure is:
 

@@ -23,7 +23,7 @@ import win32process
 import private
 import settings
 from coders import environment
-from native_audio_status import owners
+from audio.native_audio_status import owners
 
 BUILD = "0.180.0"
 EXE = Path(os.environ["LOCALAPPDATA"]) / "Programs/OpenAI/Codex/bin/codex.exe"

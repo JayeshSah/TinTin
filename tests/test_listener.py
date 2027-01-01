@@ -99,7 +99,7 @@ def test_only_start_and_unmute_open_the_microphone(j, monkeypatch, tmp_path, rou
     """F-01: a real tile, the real dispatcher and the real call objects. No microphone, model or window."""
     from types import SimpleNamespace as Fake
     from unittest.mock import MagicMock
-    import jarvis as J
+    import tintin as J
     import test_bubble as T
     monkeypatch.setenv("TINTIN_MARK3_AUDIO_TEST", "1")
     monkeypatch.setattr(J.settings, "load", lambda: {"harness": route})

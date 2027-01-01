@@ -10,7 +10,6 @@
 !/dashboard.py
 !/dashboard.html
 !/direct_onnx.py
-!/ears.py
 !/engine.py
 !/exam.py
 !/eyes.py
@@ -21,11 +20,9 @@
 !/jarvis.py
 !/listener.py
 !/live_context.py
-!/local_audio.py
 !/local_commands.py
 !/mark3_rag.py
 !/memory.py
-!/nemotron_local.py
 !/native_codex_voice.py
 !/pc.py
 !/pictures.py
@@ -37,9 +34,6 @@
 !/slots.py
 !/study.py
 !/tasks.py
-!/voice.py
-!/voz.py
-!/voz_manifest.json
 !/web.py
 !/webwindow.py
 !/webwords.py
@@ -141,6 +135,20 @@
 
 !/native_f8_worker.py
 
-!/native_audio_status.py
 
 !/tests/test_native_f8_integration.py
+
+!/tintin.py
+!/audio/
+/audio/*
+!/audio/__init__.py
+!/audio/_audio_pins.py
+!/audio/_audio_wrapper.py
+!/audio/ears.py
+!/audio/voice.py
+!/audio/local_audio.py
+!/audio/nemotron_local.py
+!/audio/voz.py
+!/audio/native_audio_status.py
+!/audio/voz_manifest.json
+!/tests/test_cleanup_release.py

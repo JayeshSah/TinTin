@@ -104,7 +104,7 @@ def lines(kind: str, words: dict | None, where: str = "", step: tuple | None = N
     if kind == "ask":
         return words["ask"], f"{where} · waiting for your yes" if task else " · ".join(x for x in ("Waiting for your yes", where) if x)
     if kind == "owner":
-        return "You have it", f"{task or 'Jarvis'} has stopped"
+        return "You have it", f"{task or 'TinTin'} has stopped"
     if kind == "done" and count and n >= of:
         return f"All {of} steps done", where
     second = " · ".join(x for x in (where, count) if x)

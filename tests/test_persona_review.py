@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import live_context as live
 import codex_call
-import jarvis
+import tintin as jarvis
 
 HERE=Path(__file__).resolve().parents[1]
 def test_same_canonical_guidance_across_three_scoped_files(tmp_path,monkeypatch):

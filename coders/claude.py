@@ -53,7 +53,7 @@ class Claude(Coder):
             raise CoderError("It is still working and takes nothing in between. Wait until it is done, or `stop` it first when the owner wants the change now.")
         if e.get("pid"):  # finished, but its program is still there: the same session would only be copied
             if not s.get("own"):
-                raise CoderError("This session is open and was not started by Jarvis. The owner goes on in its window: `show`.")
+                raise CoderError("This session is open and was not started by TinTin. The owner goes on in its window: `show`.")
             self.stop(s)
             if not until(lambda: not self.entry(s).get("pid"), 10):
                 raise CoderError("The session could not be continued, its program is still open.")

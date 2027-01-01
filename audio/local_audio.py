@@ -19,7 +19,7 @@ import numpy as np
 
 HOME = Path.home()
 MODEL_HOME = Path(os.environ.get("TINTIN_MODEL_HOME", str(HOME / "TinTinModels")))
-FF = Path(os.environ.get("TINTIN_AUDIO_VENV", str(Path(__file__).resolve().parent / ".venv")))
+FF = Path(os.environ.get("TINTIN_AUDIO_VENV", str(Path(__file__).resolve().parent.parent / ".venv")))
 AUDIO_TEST = "TINTIN_MARK3_AUDIO_TEST"
 WHISPER_DIR = HOME / ".cache/huggingface/hub/models--Systran--faster-distil-whisper-large-v3/snapshots/c3058b475261292e64a0412df1d2681c06260fab"
 PIPER_DIR = MODEL_HOME / "aru"
@@ -88,7 +88,7 @@ def _bind_cuda():
     with _lock:
         if _cuda is not None:
             return
-        from _audio_pins import _kernel, _lease, _mapped_path
+        from audio._audio_pins import _kernel, _lease, _mapped_path
         site = Path(sysconfig.get_paths()["purelib"]).absolute()
         directories = [site / "nvidia" / part / "bin" for part in ("cublas", "cuda_nvrtc", "cudnn")]
         if not all(d.is_dir() for d in directories):
@@ -121,10 +121,10 @@ def recognizer(name):
     require_live_audio()
     _runtime()
     if name == "nemotron":
-        from nemotron_local import load
+        from audio.nemotron_local import load
         return load()
     if name == "voz":
-        from voz import load
+        from audio.voz import load
         return load()
     if name not in ("whisper-cuda", "distil-large-v3"):
         raise ValueError("Unknown recognition model")
@@ -147,7 +147,7 @@ def _prepare_espeak(espeak):
     """Reuse the reviewed per-instance eSpeak loader: validate copied DLLs too."""
     import ctypes
     import tempfile
-    from _audio_pins import _kernel, _lease, _mapped_path
+    from audio._audio_pins import _kernel, _lease, _mapped_path
     import phonemizer.backend.espeak.api as api
     import kokoro_onnx.tokenizer as tokenizer
     os.environ["PHONEMIZER_ESPEAK_LIBRARY"] = str(espeak)
@@ -282,8 +282,8 @@ def audio_backend():
     _runtime()
     with _lock:
         if _backend is None:
-            from _audio_pins import bind_before_initialization, load_pinned_cffi
-            from _audio_wrapper import prepare_bound_wrapper
+            from audio._audio_pins import bind_before_initialization, load_pinned_cffi
+            from audio._audio_wrapper import prepare_bound_wrapper
             lifetime = ExitStack()
             try:
                 handle, _ = lifetime.enter_context(bind_before_initialization())

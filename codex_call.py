@@ -407,7 +407,7 @@ class CodexConversation(CallConversation):
 def run_call(program, choice: dict) -> None:
     """Program.run's Codex-only branch; retains Bubble/Conversation and local audio."""
     import settings
-    import ears as E
+    from audio import ears as E
     import listener as L
 
     def blocked(text: str) -> None:

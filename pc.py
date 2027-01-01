@@ -9,7 +9,7 @@
   keys WINDOW ctrl+s                   press keys
   scroll WINDOW [up|down] [THING]
   picture WINDOW "QUESTION"            disabled in this version; use look
-  web ...                              web pages in Jarvis' own browser window, see `web help`
+  web ...                              web pages in TinTin's own browser window, see `web help`
   task NAME ORDER                      a part of the owner's order becomes a task of its own that runs at the same time: task "the beach video" "Cut C:/Videos/beach.mp4 to ..."
   plan STEP [STEP ...]                 several steps in one call, much faster. Each step in quotes:
       "open NAME" | "window TITLE" (waits until it is there, the next steps go to it) | "click THING" | "fill THING => TEXT" | "type TEXT" | "keys ctrl+s"

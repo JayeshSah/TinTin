@@ -17,3 +17,15 @@ Current focused offline test run: more than 150 checks progressed without report
 ## 2027-01-01 documentation refresh
 
 No production code, test, dependency, licence or provider setting was changed. The public source already includes the portable adaptations and the native F8 integration test. The README now separates Companion-only quick start, harness selection, explicit live calls and the remaining beta limitations, and credits PixelPets and Opensky. Three screenshots were regenerated from the exact published dashboard HTML using synthetic, intercepted local fixture data: setup guide, 15 coat thumbnails, and a sample 23-minute focus countdown. Capture completed with no external requests or JavaScript errors. Real microphone, speaker, provider, fresh installation and full source regression were not tested by this documentation update.
+
+## Source layout and naming cleanup (experimental)
+
+The canonical controller is now `tintin.py`. Local speech/device modules live in `audio/`; public tests remain grouped under `tests/`. Backwards-compatible root entry aliases preserve older launchers. Right-click, accessibility, call errors and user-facing helper labels use TinTin; genuine legacy migration labels and persistent identifiers remain intact. Three kitten source previews change only title/accessibility/legend text, not their scripts, artwork or licences; integrity pins are updated accordingly. No provider settings, credential IDs, model assets, audio safety gates or dashboard workflow are migrated. Physical device and live provider tests remain pending.
+
+Verification of this isolated public source candidate: the exact source manifest/index and canonical launcher preflight passed. With the documented external audio environment selected, targeted mocked/offscreen regressions returned **335 passed, 3 failed, 3 deselected**. The three failures reproduced unchanged on the preceding public source commit:
+
+- tests/test_bubble.py::test_companion_only_tile_expands_but_cannot_start_call
+- tests/test_clean_release.py::test_existing_migration_preserves_harness_and_preferences
+- tests/test_clean_release.py::test_native_terminal_pending_route_actual_hub_no_provider_or_mic
+
+The excluded tests start child UI/helper processes; live devices, full regression, fresh install and real provider calls were not exercised. These pre-existing fixture/behavior discrepancies remain open, not hidden or weakened. The portable Nemotron regression requires the explicitly configured audio environment when using a non-project virtual environment and passed after configuration.

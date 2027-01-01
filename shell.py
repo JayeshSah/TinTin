@@ -9,7 +9,7 @@ from agent.risk import DB_FILES, Level, Verdict
 from places import HERE, OtherComputer, Unclear, git_folder, git_is_plain, holds_secret, looks_like_option, meant, new_file, own, secret
 
 SAFE = Verdict(Level.SAFE)
-OWN = Verdict(Level.BLOCKED, ["Jarvis' own files are closed for models"])
+OWN = Verdict(Level.BLOCKED, ["TinTin's own files are closed for models"])
 SECRETS = Verdict(Level.CRITICAL, ["touches passwords, keys or system settings"])
 AWAY = Verdict(Level.RISKY, ["reaches another computer"])
 CURLY = "\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f"  # PowerShell takes them for quotes

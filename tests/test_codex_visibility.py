@@ -141,8 +141,8 @@ class HandoffTest(unittest.TestCase):
         program=Program()
         with patch.dict(os.environ,{"TINTIN_MARK3_AUDIO_TEST":"1"}), \
                 patch("private.load",return_value=None),patch("listener.calls",return_value=[]), \
-                patch("listener.log"),patch("ears.transcriber"),patch("ears.microphone"), \
-                patch("ears.speech_detector"),patch("ears.Ears",return_value=ears), \
+                patch("listener.log"),patch("audio.ears.transcriber"),patch("audio.ears.microphone"), \
+                patch("audio.ears.speech_detector"),patch("audio.ears.Ears",return_value=ears), \
                 patch.object(c,"CallEngine",return_value=engine), \
                 patch.object(c.os,"startfile",side_effect=self.launched.append):
             c.run_call(program,{"codex_folder":str(self.folder),"codex_session":"resume",

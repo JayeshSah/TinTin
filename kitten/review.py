@@ -3,7 +3,7 @@ import hashlib,re
 from .rig import HERE,slice_between,native_edits
 
 APPROVED=HERE/"TinTin-Astra-approved.html"
-SHA="fe177e9d0febbe81a7d10f0a7fe2900144de1099cec598d351bb7673f4b987a1"
+SHA="855ae373a8abb3a541b64d4f69e3eb3eacce0a1a1735fc089a06e87c340e4b24"
 
 def program():
     data=APPROVED.read_bytes()

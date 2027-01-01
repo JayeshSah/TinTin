@@ -440,7 +440,7 @@ def ui() -> SimpleNamespace:
 
         def __init__(self, owner, tell, look: dict, opaque: bool, busy: bool, on_call: bool, note: str = "", at: QPoint | None = None, only: str | None = None):
             super().__init__(owner)
-            self.rows = [("start", "Talk", not on_call), ("dashboard", "Dashboard", True), ("show", "Show command window", True), ("stop", "Stop task", busy), ("quit", "Quit Jarvis", True)]
+            self.rows = [("start", "Talk", not on_call), ("dashboard", "Dashboard", True), ("show", "Show command window", True), ("stop", "Stop task", busy), ("quit", "Quit TinTin", True)]
             if only is not None:  # None: a Claude call, where it does not apply
                 self.rows.insert(1, ("everywhere", "Work everywhere again", True) if only else ("only_this", "Work only in this program", True))
             if note:
@@ -514,7 +514,7 @@ def ui() -> SimpleNamespace:
             self.call_started, self.mic_on, self.mute_supported = None, False, False
             self.shadow = Shadow()
             super().__init__(self.shadow)  # owned by the shadow, so it always lies above it
-            self.setAccessibleName("TinTin call tile" if call_tile else "Jarvis")
+            self.setAccessibleName("TinTin call tile" if call_tile else "TinTin")
             self.setMouseTracking(True)
             self.send, self.place, self.clock, self.force_light, self.force_still = send, place, clock, light, still
             self.only, self.message = "", {"kind": "idle"}  # the one program of private mode; the message that is on the screen

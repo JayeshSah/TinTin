@@ -12,7 +12,7 @@ from typing import Callable, Iterable
 
 import numpy as np
 
-from voice import speakable
+from audio.voice import speakable
 
 RATE, FRAME = 16000, 1280  # 80 ms
 FRAME_S = FRAME / RATE
@@ -585,7 +585,7 @@ class Ears:
 def microphone(stopped: threading.Event, muted: threading.Event) -> Iterable[np.ndarray]:
     """Opens the microphone again when it was unplugged or changed. Gives up after three tries in a row.
     While muted the microphone is really closed: Windows shows it as not in use."""
-    from local_audio import (audio_route, audio_event, resample, AudioRefreshPending,
+    from audio.local_audio import (audio_route, audio_event, resample, AudioRefreshPending,
                              request_audio_refresh, mark_audio_fault, portaudio_codes, audio_failure)
     tries = 0
     pending_since = None
@@ -695,5 +695,5 @@ def speech_detector() -> Callable[[np.ndarray], float]:
 
 
 def transcriber(model: str = "whisper-cuda") -> Callable[[np.ndarray], str]:
-    from local_audio import recognizer
+    from audio.local_audio import recognizer
     return recognizer(model)

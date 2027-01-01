@@ -1,7 +1,7 @@
 import pytest
 
 import settings as s
-from voice import speakable
+from audio.voice import speakable
 
 
 def test_only_known_settings(tmp_path, monkeypatch):

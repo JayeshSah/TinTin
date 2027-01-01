@@ -1,6 +1,6 @@
 import pytest
 import listener
-import ears
+from audio import ears
 
 def test_missing_tintin_classifier_fails_closed(tmp_path, monkeypatch):
     monkeypatch.setattr(listener, "WAKE_MODEL", tmp_path/"hey_tintin.onnx")
@@ -12,7 +12,7 @@ def test_missing_tintin_classifier_fails_closed(tmp_path, monkeypatch):
 
 def test_native_call_does_not_open_mic_without_classifier(tmp_path, monkeypatch):
     from types import SimpleNamespace
-    import jarvis
+    import tintin as jarvis
     monkeypatch.setattr(listener, "WAKE_MODEL", tmp_path/"hey_tintin.onnx")
     monkeypatch.setattr(listener, "calls", lambda: [])
     monkeypatch.setattr(listener, "microphone", lambda *_: pytest.fail("mic must remain closed"))

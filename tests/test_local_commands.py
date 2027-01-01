@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-import ears
+from audio import ears
 import local_commands as lc
 from agent import risk
 from agent.risk import Element

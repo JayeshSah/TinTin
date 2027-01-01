@@ -1,4 +1,4 @@
-"""Hey Jarvis: waits for the name on this PC, opens a Claude Code voice call and shows a dot with what Claude is doing.
+"""TinTin: opens an explicitly owner-started Claude Code voice call and shows a dot with what Claude is doing.
 
 The waiting sound is only compared with the name, never stored or sent. Claude Code does the work; owner-clicked calls open the actual console visibly.
 """
@@ -119,7 +119,7 @@ class Window:
                 raise Waiting()
 
 
-class Jarvis:
+class TinTinCall:
     """Knows whether a call is open and what Claude is doing, and tells the dot."""
 
     def __init__(self, window: Window, show: Callable[..., None], find: Callable[[], list] = calls, clock: Callable[[], float] = time.monotonic):
@@ -458,6 +458,10 @@ def type_into(pid: int, text: str) -> bool:
     return send("\r")
 
 
+# Compatibility for existing integrations and offline tests.
+Jarvis = TinTinCall
+
+
 def main() -> None:
     if sys.argv[1:2] == ["--type"]:
         sys.exit(0 if type_into(int(sys.argv[2]), sys.argv[3]) else 1)
@@ -468,8 +472,8 @@ def main() -> None:
     if sys.argv[1:2] == ["--show"]:
         sys.exit(0 if show_window(int(sys.argv[2])) else 1)
     try:
-        import jarvis
-        jarvis.run()
+        import tintin
+        tintin.run()
     except Exception as e:
         log(f"stopped: {type(e).__name__}: {e}")
         raise

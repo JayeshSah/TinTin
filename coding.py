@@ -8,7 +8,7 @@
   state [ID]                        all sessions, or one with what it wrote last and where its changes are
   more ID "TEXT"                    say more to a session
   show ID                           open the session in a window. There the owner answers its questions
-  stop ID                           stop a session that Jarvis started. What it did so far stays
+  stop ID                           stop a session that TinTin started. What it did so far stays
 
 PROJECT is a name from `projects`, a clear part of it, or a full path. A new path is remembered after the owner's yes.
 TASK is one line in quotes, without double quotes inside, at most 260 letters: the owner must be able to read it on the dot.
@@ -41,7 +41,7 @@ STORE, LOGS = HERE / "coding.json", HERE / "coding-logs"
 VSCODE = Path(os.environ.get("APPDATA", "C:/")) / "Code/User/workspaceStorage"  # one small file per folder that was opened, nothing else is read
 KEEP, MOST_TEXT, RECENT = 50, 260, 12
 # Added to every task: some tools push their work and open a pull request by themselves when they are done.
-FIRST = "Task of the owner, passed on by the voice assistant Jarvis: "
+FIRST = "Task of the owner, passed on by the voice assistant TinTin: "
 LAST = "\n\nDo not push, publish, deploy or open a pull request unless the task above says so. At the end say what you changed, how you checked it and what is still open."
 
 
@@ -123,7 +123,7 @@ def closed(folder: Path) -> str:
     if elsewhere(str(folder)):
         return "is on another computer"
     if own(folder) or inside(HERE, folder):
-        return "holds Jarvis' own files"
+        return "holds TinTin's own files"
     if folder.parent == folder or inside(home, folder):
         return "is a whole drive or the home folder, name one project in it"
     if SETTINGS.search(p + "/") or any(x.startswith(".") for x in folder.parts):
@@ -200,7 +200,7 @@ class Order:
     text: str = ""
     name: str = ""
     id: str = ""
-    session: dict = field(default_factory=dict)  # "own" is missing when Jarvis did not start it
+    session: dict = field(default_factory=dict)  # "own" is missing when TinTin did not start it
     beside: bool = False
     yes: bool = False
 
@@ -247,7 +247,7 @@ def parse(words: list[str]) -> Order:
         o.tool, o.text = tool(fixed[1]), said(fixed[2])
         if not o.tool.program():
             raise Wrong(f"{o.tool.title} is not installed on this PC, see `tools`.")
-        o.name = o.name or " ".join(re.sub(r"[^\w ]+", " ", o.text).split()[:5])[:40] or "Jarvis"
+        o.name = o.name or " ".join(re.sub(r"[^\w ]+", " ", o.text).split()[:5])[:40] or "TinTin"
     if what in ("state", "more", "show", "stop") and fixed:
         o.id = fixed[0].lower()
         o.session = dict(load()["sessions"].get(o.id) or {})
@@ -256,11 +256,11 @@ def parse(words: list[str]) -> Order:
                 raise Wrong("This session is only being started, look at `state` in a moment.")
             o.tool, o.session["own"] = tool(o.session["tool"]), True
         elif what == "stop":
-            raise Wrong("Only sessions that Jarvis started can be stopped here. The owner stops others in their window.")
+            raise Wrong("Only sessions that TinTin started can be stopped here. The owner stops others in their window.")
         elif not re.fullmatch(r"[0-9a-f]{8}|ses_\w+", fixed[0]):
             raise Wrong("There is no session with this number, see `state`.")
         elif what == "more" and fixed[0].startswith("ses_"):  # it goes on with the rules it was opened with, and they may ask nothing
-            raise Wrong("Jarvis gives no orders to an OpenCode session that the owner opened. `show` opens it, the owner writes there.")
+            raise Wrong("TinTin gives no orders to an OpenCode session that the owner opened. `show` opens it, the owner writes there.")
         else:  # opened by the owner, listed by the tool itself
             o.id, o.tool = fixed[0], tool("opencode" if fixed[0].startswith("ses_") else "claude")
             try:
@@ -269,7 +269,7 @@ def parse(words: list[str]) -> Order:
                 raise Wrong(str(e)) from None
             if not folder or elsewhere(folder) or (why := closed(Path(folder).resolve())):
                 raise Wrong(f"The folder of this session {why if folder and not elsewhere(folder) else 'is not known or on another computer'}.")
-            o.session = {"ref": o.id, "tool": o.tool.key, "folder": folder, "name": "not started by Jarvis"}
+            o.session = {"ref": o.id, "tool": o.tool.key, "folder": folder, "name": "not started by TinTin"}
         o.project = Project(Path(o.session["folder"]).name, o.session["folder"])
     if what == "more":
         o.text = said(fixed[1])
@@ -284,11 +284,11 @@ def judge(words: list[str]) -> Verdict:
     except Wrong as e:
         return Verdict(Level.BLOCKED, [str(e)])
     if o.what == "open" and not o.project.known:
-        return Verdict(Level.RISKY, ["a folder that Jarvis does not know yet, it will be remembered as a project"])
+        return Verdict(Level.RISKY, ["a folder that TinTin does not know yet, it will be remembered as a project"])
     if o.what == "start":
-        return Verdict(Level.RISKY, [f"{o.tool.title} starts to work: {o.tool.may}", *(["another session may be open in this folder"] if o.beside else []), *([] if o.project.known else ["a folder that Jarvis does not know yet"])])
+        return Verdict(Level.RISKY, [f"{o.tool.title} starts to work: {o.tool.may}", *(["another session may be open in this folder"] if o.beside else []), *([] if o.project.known else ["a folder that TinTin does not know yet"])])
     if o.what == "more":
-        return Verdict(Level.RISKY, [f"{o.tool.title} works on: {o.tool.may}", *([] if o.session.get("own") else ["Jarvis did not start this session"])])
+        return Verdict(Level.RISKY, [f"{o.tool.title} works on: {o.tool.may}", *([] if o.session.get("own") else ["TinTin did not start this session"])])
     return Verdict(Level.SAFE)
 
 
@@ -484,7 +484,7 @@ def do_state(o: Order) -> str:
                 out.append(f"{i}: {e}")
         for c, x in open_sessions():
             if x["state"] != "unknown" and not mine(c, x):
-                out.append(f"{x['id'] or '-'}: {c.title} in {Path(x['folder']).name}, not started by Jarvis, {PLAIN.get(x['state'], 'waits for the owner')}")
+                out.append(f"{x['id'] or '-'}: {c.title} in {Path(x['folder']).name}, not started by TinTin, {PLAIN.get(x['state'], 'waits for the owner')}")
         return "\n".join(out) or "No sessions."
     s, st = o.session, o.tool.state(o.session)
     if not s.get("own"):  # what a session of the owner wrote or asks stays there

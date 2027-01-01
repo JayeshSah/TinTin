@@ -36,7 +36,7 @@ IDLE_S = 300  # with the Claude call the engine is only needed while the dashboa
 def nemotron_ready() -> bool:
     """Cheap local availability check only; no model, mic, download or provider."""
     try:
-        from nemotron_local import available
+        from audio.nemotron_local import available
         return bool(available())
     except (ImportError, OSError):
         return False
@@ -313,7 +313,7 @@ class Hub:
             raise Refused(f"{why} End private mode first, on the Safety page.")
 
     def refresh_audio(self) -> None:
-        from local_audio import endpoint_choices, selected_output_warning, validate_endpoint_preferences
+        from audio.local_audio import endpoint_choices, selected_output_warning, validate_endpoint_preferences
         self.audio_scanned = True
         try:
             self.audio_choices = {d: endpoint_choices(d) for d in ("input", "output")}

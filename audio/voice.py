@@ -46,7 +46,7 @@ class Voice:
             self.active += 1
 
         def work() -> None:
-            from local_audio import audio_event
+            from audio.local_audio import audio_event
             try:
                 with self.turn:
                     self.phase = "synthesis"
@@ -91,14 +91,14 @@ class Voice:
 
 def piper(name: str) -> Callable[[str], tuple]:
     """Legacy factory name; the selected local voice is the only one loaded."""
-    from local_audio import synthesizer
+    from audio.local_audio import synthesizer
     make = synthesizer(name)
     make("Hello.")  # prewarm locally, without speaker output
     return make
 
 
 def speaker(sound: np.ndarray, rate: int, cut: Callable[[], bool]) -> None:
-    from local_audio import audio_route, audio_event, resample
+    from audio.local_audio import audio_route, audio_event, resample
     if cut() or len(sound) == 0:
         return
     with audio_route("output") as (sd,device,target_rate):

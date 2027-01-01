@@ -1,4 +1,4 @@
-"""Web pages in a browser window of Jarvis' own. The same words for every model. Things are found by the name one can see.
+"""Web pages in a browser window of TinTin' own. The same words for every model. Things are found by the name one can see.
 
   web open ADDRESS                     open a page, also a search: "https://www.google.com/search?q=weather+Berlin"
   web look [WORDS]                     what is on the page: its text, fields, buttons, links. With words: only what fits
@@ -58,7 +58,7 @@ def client(args: list[str], door: Path | None = None) -> int:
     except EOFError:
         code, text = 1, "NOT DONE. The browser window does not answer. Look first, before you repeat anything."
     except (OSError, ValueError, KeyError, AuthenticationError):
-        code, text = 1, "NOT DONE. The browser window of Jarvis is not running. It starts together with Jarvis. Use webfetch to read a page."
+        code, text = 1, "NOT DONE. The browser window of TinTin is not running. It starts together with TinTin. Use webfetch to read a page."
     print(text)
     return code
 

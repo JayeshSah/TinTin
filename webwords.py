@@ -220,7 +220,7 @@ class Words:
 
     def permit(self, what: list, v: Verdict, step: str) -> None:
         if v.level > Level.SAFE:
-            why = f"{step}: {'; '.join(v.reasons)}" + (". In the window of Jarvis: say it, use web show, and wait until it is done" if v.level == Level.HANDOFF else "")
+            why = f"{step}: {'; '.join(v.reasons)}" + (". In the window of TinTin: say it, use web show, and wait until it is done" if v.level == Level.HANDOFF else "")
             webwindow.ASKED.write_text(json.dumps({"args": self.args, "text": plain(why)[:400]}), "utf8")  # guard.py shows it to the owner
             pc.permit(json.dumps(["web", self.task, *what, v.level, v.reasons], sort_keys=True), v.level, [why], self.yes)
 

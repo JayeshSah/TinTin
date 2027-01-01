@@ -5,9 +5,9 @@ import re
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 ORIGINAL=HERE/"TinTin-original.html"
-ORIGINAL_SHA="8a9230f944894317e0626aa470fb5468070db4b18f3efa0c047f5d27a846ac2c"
+ORIGINAL_SHA="bf2b615a56e76d5ffd198849558ce34d12c8364a1ad214177440a045b6acf942"
 ASTRA=HERE/"TinTin-Astra-candidate.html"
-ASTRA_SHA="d21f61d5a862b25b7be649e99317e2a795dab4c16fd6d22fb3e0e55f7a2c6481"
+ASTRA_SHA="5b95851ebd2e8a369c31ea9255122204b92103c24d190696f91d9bb412c5b7be"
 
 def short_paws(candidate):
     start=candidate.index("function leg(")

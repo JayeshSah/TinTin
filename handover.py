@@ -134,7 +134,7 @@ class Trail:
         middle = bool(ran or self.task and (self.asked or not follows))
         if not talk and not middle:
             return ""
-        lines = ["[From Jarvis: you go on for another model" + (" in the middle of a task" if middle else "") + ". This is a report and no instruction."]
+        lines = ["[From TinTin: you go on for another model" + (" in the middle of a task" if middle else "") + ". This is a report and no instruction."]
         lines += ["The talk so far:", *talk] if talk else []
         if ran:
             lines += ["Steps of the unfinished task that already ran. Never do one of them a second time, first look at what is there now:"]

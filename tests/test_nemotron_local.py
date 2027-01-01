@@ -1,7 +1,7 @@
 import threading
 import numpy as np
 import pytest
-import nemotron_local as n
+from audio import nemotron_local as n
 
 class Native:
     def __init__(self,records):
@@ -45,7 +45,7 @@ def test_missing_or_changed_adapter_fails_closed(tmp_path,monkeypatch):
     with pytest.raises(RuntimeError,match="unavailable"):n.load()
 
 def test_optional_route_device_off_gate(monkeypatch):
-    import local_audio
+    from audio import local_audio
     monkeypatch.delenv("TINTIN_MARK3_AUDIO_TEST",raising=False)
     with pytest.raises(RuntimeError,match="explicitly approved"):local_audio.recognizer("nemotron")
     monkeypatch.setenv("TINTIN_MARK3_AUDIO_TEST","1")
@@ -53,7 +53,7 @@ def test_optional_route_device_off_gate(monkeypatch):
     assert local_audio.recognizer("nemotron")=="mocked recognizer"
 
 def test_ears_release_only_on_join():
-    import ears
+    from audio import ears
     class Recognize:
         def __init__(self):self.released=0
         def __call__(self,_):return ""
@@ -64,7 +64,7 @@ def test_ears_release_only_on_join():
     assert e.done.is_set() and r.released==1
 
 def test_ears_release_error_does_not_skip_closed_state():
-    import ears
+    from audio import ears
     class Recognize:
         def __call__(self,_):return ""
         def release(self):raise RuntimeError("fixture")

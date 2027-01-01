@@ -246,7 +246,7 @@ def bind(talk, program, choice, *, native=False):
         capture = ("enabled; frames received in this session" if getattr(ears, "now", 0) > 0
                    else "enabled; capture not yet observed") if enabled else "muted or unavailable"
         output = "enabled" if enabled and not talk.quiet and not getattr(voice, "error", "") else "off or unavailable"
-        browser = ("no Jarvis browser tools in this native read-only harness" if native else
+        browser = ("no TinTin browser tools in this native read-only harness" if native else
                    "existing guarded PC tools; isolated automated web tool uses its own Edge or Chrome, not Comet; local fast paths "
                    + ("enabled" if talk.local is not None else "disabled")
                    + "; local named-browser open selects the installed app; actual browser target availability not verified. "

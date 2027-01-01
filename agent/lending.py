@@ -126,7 +126,7 @@ class Lending(Alone):
         except FileNotFoundError:
             return {"windows": {}, "claims": {}}
         except (OSError, ValueError, KeyError, TypeError):
-            raise Lent("the list of lent windows cannot be read, so no window is touched. Jarvis makes a new one when it starts") from None
+            raise Lent("the list of lent windows cannot be read, so no window is touched. TinTin makes a new one when it starts") from None
 
     @staticmethod
     def _save(rows: dict) -> None:

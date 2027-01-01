@@ -15,11 +15,11 @@ from typing import Callable
 
 import private
 import slots
-from ears import FILLERS, is_stop_call
+from audio.ears import FILLERS, is_stop_call
 from engine import WORK, EngineError
 from guard import Question
 from tasks import ALL, Crew, Task, plain, titled
-from voice import speakable
+from audio.voice import speakable
 import live_context as live
 
 YES = {"yes", "yes please", "yes go ahead", "go ahead", "ja", "ja bitte"}
@@ -246,7 +246,7 @@ class Conversation:
             self.engine.interrupt(self.session)
         except EngineError as e:
             self.log(f"stop did not reach the model: {e}")
-            self.show("error", "The model did not take the stop. Quit Jarvis to be sure.")
+            self.show("error", "The model did not take the stop. Quit TinTin to be sure.")
         signal("stopped")
 
     def drop(self) -> None:
@@ -261,7 +261,7 @@ class Conversation:
             self.engine.interrupt(self.session)
         except EngineError as e:
             self.log(f"stop did not reach the model: {e}")
-            self.show("error", "The model did not take the stop. Quit Jarvis to be sure.")
+            self.show("error", "The model did not take the stop. Quit TinTin to be sure.")
 
     def rest(self) -> None:
         """What the dot shows when this exchange is over: further tasks may still run."""

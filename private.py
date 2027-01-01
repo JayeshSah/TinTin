@@ -180,8 +180,8 @@ def why(only: Only) -> str:
 
 def line(only: Only) -> str:
     """What the model is told with every sentence of the owner."""
-    return (f"[From Jarvis: {why(only)}. Only pc.py works, and only on windows of {only.name}. Files, other commands, searches, the web, pictures and helpers are refused. "
+    return (f"[From TinTin: {why(only)}. Only pc.py works, and only on windows of {only.name}. Files, other commands, searches, the web, pictures and helpers are refused. "
             "Do not look for another way. If the task needs more, say so: only the owner can end private mode.]")
 
 
-OVER = "[From Jarvis: private mode is over, all tools work again.]"
+OVER = "[From TinTin: private mode is over, all tools work again.]"

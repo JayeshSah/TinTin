@@ -191,8 +191,8 @@ class TestCall(unittest.TestCase):
         with patch.dict(os.environ, {"TINTIN_MARK3_AUDIO_TEST": "1"}), \
                 patch("private.load", return_value=None), \
                 patch("listener.calls", return_value=[]), patch("listener.log"), \
-                patch("ears.transcriber"), patch("ears.microphone"), \
-                patch("ears.speech_detector"), patch("ears.Ears", return_value=fake_ears), \
+                patch("audio.ears.transcriber"), patch("audio.ears.microphone"), \
+                patch("audio.ears.speech_detector"), patch("audio.ears.Ears", return_value=fake_ears), \
                 patch.object(c, "CallEngine", return_value=engine):
             c.run_call(Program(), {"codex_folder": str(self.folder), "codex_session": "fresh",
                                    "asr": "whisper-cuda", "voice": "aru-female-0", "pause": 0.9,
@@ -305,7 +305,7 @@ class TestCall(unittest.TestCase):
             def show(self, *args): self.messages.append(args)
             def same(self): return False
         p = Program()
-        with patch.dict(os.environ, {"TINTIN_MARK3_AUDIO_TEST": ""}), patch("ears.transcriber") as asr:
+        with patch.dict(os.environ, {"TINTIN_MARK3_AUDIO_TEST": ""}), patch("audio.ears.transcriber") as asr:
             c.run_call(p, {})
             asr.assert_not_called()
         self.assertEqual(p.messages[0][0], "muted")

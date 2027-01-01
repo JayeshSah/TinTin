@@ -210,7 +210,7 @@ class Relay:
             self.trail.end()
             self.talk.say(f"{name} {slots.STATE[t.kind]}. Claude can go on when the other tasks are done.")
         elif self.hub.best() and not self.talk.muted.is_set() and not self.talk.quiet:  # a Claude call opens the microphone and speaks
-            self.talk.say(slots.changed(name, t, "Claude") + ' Please say "Hey Jarvis" again.')
+            self.talk.say(slots.changed(name, t, "Claude") + ' Please start a TinTin call again.')
             self.hub.changed.set()
         else:
             self.trail.end()

@@ -88,7 +88,7 @@ def place(url: str, title: str = "") -> Verdict:
     if url in ("", "about:blank"):
         return SAFE
     if not re.match(r"https?:", url, re.I):
-        return ask("this is no web page, Jarvis does not work there", Level.HANDOFF)
+        return ask("this is no web page, TinTin does not work there", Level.HANDOFF)
     try:
         u = urlsplit(url)
         host, front = u.hostname or "", f"{u.scheme}://{u.netloc.rsplit('@', 1)[-1]}/"
@@ -172,7 +172,7 @@ def upload(name: str) -> Verdict:
     if elsewhere(name) or odd(name) or not path.is_absolute() or not path.is_file():
         return ask("the file must be named with its whole path on this PC", Level.HANDOFF)
     if own(path):
-        return ask("Jarvis' own files are closed for models", Level.BLOCKED)
+        return ask("TinTin's own files are closed for models", Level.BLOCKED)
     plain = KNOWN_FILE.search(path.name) and not secret(str(path.resolve()))
     return ask(f"gives the file {path.name} to this page", Level.RISKY if plain else Level.CRITICAL)
 
